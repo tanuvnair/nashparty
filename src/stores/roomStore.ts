@@ -374,6 +374,10 @@ function bind(s: Session): void {
         if (!joinOrder.includes(userId)) {
           joinOrder.push(userId);
         }
+        if (userId !== s.self.userId) {
+          // A peer connected, so any earlier "could not connect" notice is stale.
+          lastError = null;
+        }
         onNetworkChange();
       },
       { replay: true },
@@ -421,8 +425,18 @@ function bind(s: Session): void {
         banned: 'You were removed from this room.',
         'decrypt-failed': 'Could not decrypt the room. Check the invite link.',
         'relay-failed': 'Could not reach any signaling relay.',
+        'peer-connect-failed':
+          'Could not connect to a player. Their network may block peer-to-peer connections.',
       };
-      lastError = messages[error.code] ?? error.message;
+      const message = messages[error.code];
+      if (message === undefined) {
+        // Per-peer handshake hiccups (for example "DTLS fingerprint missing" when
+        // a connection attempt is torn down mid-handshake) are retried by
+        // Trystero and do not affect the room, so they are not shown to players.
+        console.warn(`Trystero ${error.code}: ${error.message}`);
+        return;
+      }
+      lastError = message;
       emit();
     }),
   ];
