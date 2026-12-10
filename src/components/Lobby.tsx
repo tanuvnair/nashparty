@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Slider } from '@/components/ui/slider';
+import { useKey } from '@/hooks/useKey';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
@@ -22,6 +23,8 @@ import { cue } from '@/stage/feedback';
 import { MIN_READY_PERCENT } from '@/network/host';
 import { setReadyPercent, startGame, type RoomSnapshot } from '@/stores/roomStore';
 import { GAME_IDS, type GameId } from '@/types/game';
+
+const READY_STEP = 10;
 
 export function inviteUrl(roomId: string): string {
   return `${window.location.origin}${window.location.pathname}#/${roomId}`;
@@ -50,6 +53,20 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
     .map((player) => ({ player, score: room.scores[player.id] ?? 0 }))
     .sort((a, b) => b.score - a.score);
   const hasScores = Object.keys(room.match.scoresBefore).length > 0;
+
+  const readyPercent = room.match.readyPercent;
+  function nudgeReadyPercent(delta: number): void {
+    setReadyPercent(Math.min(100, Math.max(MIN_READY_PERCENT, readyPercent + delta)));
+  }
+  useKey('s', () => {
+    void shareInvite(room.roomId, room.code);
+  }, canShare);
+  useKey('[', () => {
+    nudgeReadyPercent(-READY_STEP);
+  }, room.isHost);
+  useKey(']', () => {
+    nudgeReadyPercent(READY_STEP);
+  }, room.isHost);
 
   useEffect(() => {
     if (!room.isHost) {
@@ -108,6 +125,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
             {canShare && (
               <Button
                 variant="secondary"
+                aria-keyshortcuts="S"
                 aria-label="Share invite"
                 onClick={() => {
                   void shareInvite(room.roomId, room.code);
@@ -115,6 +133,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
               >
                 <Share2Icon data-icon="inline-start" />
                 Share
+                <Kbd>S</Kbd>
               </Button>
             )}
           </div>
@@ -141,7 +160,15 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Ready check</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Ready check</h2>
+          {room.isHost && (
+            <span className="flex items-center gap-1 text-sm text-muted-foreground">
+              <Kbd>[</Kbd>
+              <Kbd>]</Kbd>
+            </span>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           Before each game, players read the rules and tap ready. The game starts when{' '}
           <span className="font-mono tabular-nums text-foreground">{room.match.readyPercent}%</span>{' '}
@@ -151,7 +178,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
           <Slider
             min={MIN_READY_PERCENT}
             max={100}
-            step={10}
+            step={READY_STEP}
             value={[room.match.readyPercent]}
             aria-label="Percent of players that must be ready"
             onValueChange={([value]) => {

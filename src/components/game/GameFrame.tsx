@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import {
   AlertDialog,
@@ -23,7 +23,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { GAME_META } from '@/games/resolvers';
+import { Kbd } from '@/components/ui/kbd';
 import { useCountdown } from '@/hooks/useCountdown';
+import { useKey } from '@/hooks/useKey';
 import { formatSeconds } from '@/lib/format';
 import { returnToLobby, type RoomSnapshot } from '@/stores/roomStore';
 import type { Phase } from '@/types/game';
@@ -54,6 +56,26 @@ export function GameFrame({ room, hint, clock = true, children }: GameFrameProps
   const { match } = room;
   const remaining = useCountdown(match.endsAt);
   const meta = match.game === null ? null : GAME_META[match.game];
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  useKey(
+    'e',
+    () => {
+      setConfirmingEnd(true);
+    },
+    room.isHost,
+  );
+
+  function endGame(): void {
+    setConfirmingEnd(false);
+    returnToLobby();
+  }
+
+  function onDialogKey(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() === 'y' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      endGame();
+    }
+  }
 
   if (meta === null || match.game === null) {
     return null;
@@ -78,11 +100,14 @@ export function GameFrame({ room, hint, clock = true, children }: GameFrameProps
       <CardContent>{children}</CardContent>
       {room.isHost && (
         <CardFooter className="justify-end">
-          <AlertDialog>
+          <AlertDialog open={confirmingEnd} onOpenChange={setConfirmingEnd}>
             <AlertDialogTrigger asChild>
-              <Button variant="outline">End game</Button>
+              <Button variant="outline" aria-keyshortcuts="E">
+                End game
+                <Kbd>E</Kbd>
+              </Button>
             </AlertDialogTrigger>
-            <AlertDialogContent size="sm">
+            <AlertDialogContent size="sm" onKeyDown={onDialogKey}>
               <AlertDialogHeader>
                 <AlertDialogTitle>End this game?</AlertDialogTitle>
                 <AlertDialogDescription>
@@ -90,9 +115,13 @@ export function GameFrame({ room, hint, clock = true, children }: GameFrameProps
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Keep playing</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={returnToLobby}>
+                <AlertDialogCancel aria-keyshortcuts="Escape">
+                  Keep playing
+                  <Kbd>Esc</Kbd>
+                </AlertDialogCancel>
+                <AlertDialogAction variant="destructive" aria-keyshortcuts="Y" onClick={endGame}>
                   End game
+                  <Kbd>Y</Kbd>
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

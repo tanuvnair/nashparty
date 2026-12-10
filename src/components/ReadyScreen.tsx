@@ -40,6 +40,8 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
   }
 
   useKey('Enter', toggle);
+  useKey('s', beginNow, room.isHost && enoughPlayers);
+  useKey('Escape', returnToLobby, room.isHost);
 
   if (meta === null) {
     return null;
@@ -125,6 +127,7 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
           <>
             <Button
               variant="secondary"
+              aria-keyshortcuts="S"
               disabled={!enoughPlayers}
               onClick={() => {
                 beginNow();
@@ -132,10 +135,12 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
             >
               <PlayIcon data-icon="inline-start" />
               Start now
+              <Kbd>S</Kbd>
             </Button>
-            <Button variant="ghost" onClick={returnToLobby}>
+            <Button variant="ghost" aria-keyshortcuts="Escape" onClick={returnToLobby}>
               <ArrowLeftIcon data-icon="inline-start" />
               Back
+              <Kbd>Esc</Kbd>
             </Button>
           </>
         )}

@@ -120,6 +120,11 @@ function RoomShell() {
     ready,
   );
 
+  function leave(): void {
+    void leaveRoom().then(() => navigate('/'));
+  }
+  useKey('l', leave, ready);
+
   useEffect(() => {
     document.title = room.code === '' ? 'nashparty' : `Room ${room.code} - nashparty`;
     return () => {
@@ -205,16 +210,23 @@ function RoomShell() {
               </TooltipContent>
             </Tooltip>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Leave room"
-            onClick={() => {
-              void leaveRoom().then(() => navigate('/'));
-            }}
-          >
-            <LogOutIcon />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-keyshortcuts="L"
+                aria-label="Leave room"
+                onClick={leave}
+              >
+                <LogOutIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              Leave room
+              <Kbd>L</Kbd>
+            </TooltipContent>
+          </Tooltip>
         </div>
       </header>
 
