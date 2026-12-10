@@ -134,7 +134,7 @@ export function Home() {
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder="https://nash.party/#/ABCD~..."
+                placeholder="https://nashparty.vunat.in/#/ABCD~..."
                 aria-invalid={inviteError !== null}
                 onChange={(event) => {
                   setInvite(event.target.value);
