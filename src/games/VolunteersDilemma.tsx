@@ -28,7 +28,7 @@ export function VolunteersDilemma({ room }: GameViewProps) {
           {formatSeconds(remaining ?? 0)}
         </div>
         <p className="text-center text-sm text-muted-foreground text-balance">
-          First to tap scores 0. Everyone else gets 20. Nobody taps and everyone loses 15.
+          First finger on it gets nothing. Everyone else pockets 20.
         </p>
         <Button
           size="lg"
@@ -40,10 +40,10 @@ export function VolunteersDilemma({ room }: GameViewProps) {
           }}
         >
           <BombIcon data-icon="inline-start" />
-          Defuse the bomb
+          Grab it
         </Button>
         {!seated && (
-          <p className="text-sm text-muted-foreground">You are watching this round.</p>
+          <p className="text-sm text-muted-foreground">You're just watching this one.</p>
         )}
       </div>
     </GameFrame>

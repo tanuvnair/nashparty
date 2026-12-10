@@ -76,16 +76,16 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
           <Alert variant="destructive">
             <AlertTitle>Tampering detected</AlertTitle>
             <AlertDescription>
-              {results.tampered.map((id) => nameOf(room.players, id)).join(', ')} revealed a move
-              that did not match their commitment. Their move was voided.
+              {results.tampered.map((id) => nameOf(room.players, id)).join(', ')} showed an answer
+              that did not match their lock. It does not count.
             </AlertDescription>
           </Alert>
         )}
         {(results.disputed || results.hostAltered.length > 0) && (
           <Alert variant="destructive">
-            <AlertTitle>The host&apos;s numbers do not match</AlertTitle>
+            <AlertTitle>The host's numbers don't match</AlertTitle>
             <AlertDescription>
-              Scores below were recomputed on your device from verified reveals.
+              These scores were checked on your phone. They don't match what the host published.
             </AlertDescription>
           </Alert>
         )}
@@ -158,7 +158,7 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
             </Button>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">Waiting for the host to pick what is next.</p>
+          <p className="text-sm text-muted-foreground">Waiting on the host.</p>
         )}
         <ShareReceiptButton room={room} />
       </CardFooter>

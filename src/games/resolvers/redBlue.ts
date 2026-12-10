@@ -17,26 +17,26 @@ export function resolveRedBlue(input: ResolveInput): Outcome {
   for (const { id, move } of picks) {
     if (move === 'RED') {
       deltas[id] = RED_POINTS;
-      notes[id] = 'Picked Red and walked away safe.';
+      notes[id] = 'Red. You walk with 10.';
     } else if (move === 'BLUE' && blueHolds) {
       deltas[id] = BLUE_POINTS;
-      notes[id] = 'Picked Blue and the room held the line.';
+      notes[id] = 'Blue, and the room actually backed you.';
     } else if (move === 'BLUE') {
       deltas[id] = 0;
-      notes[id] = 'Picked Blue and perished.';
+      notes[id] = 'Blue, and the room left you hanging.';
       stats[id] = { casualties: 1 };
     } else {
       deltas[id] = 0;
-      notes[id] = 'No valid pick this round.';
+      notes[id] = 'You never picked.';
     }
   }
 
   const headline =
     players.length === 0
-      ? 'Nobody picked.'
+      ? 'Nobody picked a color.'
       : blueHolds
-        ? `Blue held with ${blues} of ${players.length}.`
-        : `Blue collapsed with only ${blues} of ${players.length}.`;
+        ? `Blue held. ${blues} of ${players.length} went for it.`
+        : `Blue fell apart. Only ${blues} of ${players.length} went for it.`;
 
   return { deltas, headline, notes, stats };
 }

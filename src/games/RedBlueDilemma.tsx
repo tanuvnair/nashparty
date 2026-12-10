@@ -10,10 +10,10 @@ export function RedBlueDilemma({ room }: GameViewProps) {
         picker={
           <ChoicePicker
             room={room}
-            prompt="Red is a guaranteed 10. Blue is 25 only if at least half the room goes Blue."
+            prompt="Red walks. Blue only pays if half the room jumps with you."
             options={[
-              { value: 'RED', label: 'RED', caption: '+10 safe', variant: 'crimson' },
-              { value: 'BLUE', label: 'BLUE', caption: '+25 if half', variant: 'cobalt' },
+              { value: 'RED', label: 'Red', caption: 'Safe 10', variant: 'crimson' },
+              { value: 'BLUE', label: 'Blue', caption: '25 if half join', variant: 'cobalt' },
             ]}
           />
         }

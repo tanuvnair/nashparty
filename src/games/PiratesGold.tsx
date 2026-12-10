@@ -61,8 +61,7 @@ function Draft({ room, pirates }: { room: RoomSnapshot; pirates: PirateState }) 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        You are the captain. Offer coins to the crew. If half of them vote Yes you keep the rest.
-        Otherwise you walk the plank.
+        You're captain. Offer a cut. If half the crew says yes, you keep the rest. If they say no, you walk.
       </p>
       <ul className="flex flex-col gap-4">
         {others.map((id) => (
@@ -146,15 +145,15 @@ export function PiratesGold({ room }: GameViewProps) {
             {alive ? (
               <ChoicePicker
                 room={room}
-                prompt="Vote on the captain's split. Reject it and the captain walks the plank."
+                prompt="Take the deal, or send the captain off the ship."
                 options={[
-                  { value: 'YES', label: 'ACCEPT', variant: 'gold' },
-                  { value: 'NO', label: 'REJECT', variant: 'crimson' },
+                  { value: 'YES', label: 'Take it', variant: 'gold' },
+                  { value: 'NO', label: 'Walk them', variant: 'crimson' },
                 ]}
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                You walked the plank. Watch the survivors squabble.
+                You walked. Watch the rest of them fight over the coins.
               </p>
             )}
           </>

@@ -7,12 +7,12 @@ import type { RoomSnapshot } from '@/stores/roomStore';
 type LockState = 'waiting' | 'locked' | 'checking' | 'verified' | 'tampered' | 'forfeited';
 
 const LABEL: Record<LockState, string> = {
-  waiting: 'Thinking',
-  locked: 'Locked in',
-  checking: 'Verifying',
-  verified: 'Hash verified',
-  tampered: 'Tampered',
-  forfeited: 'Forfeited',
+  waiting: 'Deciding',
+  locked: 'Locked',
+  checking: 'Checking',
+  verified: 'Good',
+  tampered: 'No match',
+  forfeited: 'Sat out',
 };
 
 const VARIANT: Record<LockState, 'secondary' | 'gold' | 'cobalt' | 'crimson'> = {
@@ -52,7 +52,7 @@ export function LockStatus({ room }: { room: RoomSnapshot }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <Progress aria-label="Players locked in" value={(done / total) * 100} />
+        <Progress aria-label="How many players have locked in" value={(done / total) * 100} />
         <span
           role="status"
           className="font-mono text-sm tabular-nums text-muted-foreground"

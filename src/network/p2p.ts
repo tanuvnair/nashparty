@@ -25,7 +25,10 @@ import type {
 import type {
   CommitPayload,
   DefusePayload,
+  GripPayload,
+  JabPayload,
   MatchState,
+  PassPayload,
   ProposePayload,
   Profile,
   RevealPayload,
@@ -118,6 +121,9 @@ export interface Session {
   reveal: UserState<RevealPayload | null>;
   defuse: MessageAction<DefusePayload>;
   propose: MessageAction<ProposePayload>;
+  pass: MessageAction<PassPayload>;
+  grip: MessageAction<GripPayload>;
+  jab: MessageAction<JabPayload>;
   onError: (handler: (error: RoomError) => void) => () => void;
   leave: () => Promise<void>;
 }
@@ -160,6 +166,9 @@ export async function openSession(options: OpenOptions): Promise<Session> {
   const reveal = room.makeUserState<RevealPayload | null>('reveal', null);
   const defuse = room.makeAction<DefusePayload>('defuse');
   const propose = room.makeAction<ProposePayload>('propose');
+  const pass = room.makeAction<PassPayload>('pass');
+  const grip = room.makeAction<GripPayload>('grip');
+  const jab = room.makeAction<JabPayload>('jab');
 
   return {
     room,
@@ -174,6 +183,9 @@ export async function openSession(options: OpenOptions): Promise<Session> {
     reveal,
     defuse,
     propose,
+    pass,
+    grip,
+    jab,
     onError: (handler) => room.onError(handler),
     leave: () => room.leave(),
   };

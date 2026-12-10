@@ -27,7 +27,7 @@ export function resolveSplitOrSteal(input: ResolveInput): Outcome {
   for (const [a, b] of input.pairs) {
     if (b === null) {
       deltas[a] = 0;
-      notes[a] = 'No partner this round. You sat out.';
+      notes[a] = 'No partner this round. You sat this one out.';
       continue;
     }
     const ca = asChoice(input.moves[a]);
@@ -36,12 +36,12 @@ export function resolveSplitOrSteal(input: ResolveInput): Outcome {
     if (ca === null && cb === null) {
       deltas[a] = 0;
       deltas[b] = 0;
-      notes[a] = notes[b] = 'Both of you forfeited.';
+      notes[a] = notes[b] = 'Neither of you locked in.';
     } else if (ca === null || cb === null) {
       const [ghost, present] = ca === null ? [a, b] : [b, a];
       deltas[ghost] = 0;
       deltas[present] = SPLIT_POINTS;
-      notes[ghost] = 'You forfeited this round.';
+      notes[ghost] = 'You never locked in.';
       notes[present] = 'Your partner vanished, so you take a safe share.';
     } else if (ca === 'SPLIT' && cb === 'SPLIT') {
       deltas[a] = deltas[b] = SPLIT_POINTS;
@@ -49,7 +49,7 @@ export function resolveSplitOrSteal(input: ResolveInput): Outcome {
       splits += 1;
     } else if (ca === 'STEAL' && cb === 'STEAL') {
       deltas[a] = deltas[b] = 0;
-      notes[a] = notes[b] = 'Both stole. Nobody got anything.';
+      notes[a] = notes[b] = 'You both got greedy. The pot vanishes.';
       bump(a, 'steals');
       bump(b, 'steals');
       steals += 2;
@@ -57,8 +57,8 @@ export function resolveSplitOrSteal(input: ResolveInput): Outcome {
       const [thief, victim] = ca === 'STEAL' ? [a, b] : [b, a];
       deltas[thief] = STEAL_POINTS;
       deltas[victim] = 0;
-      notes[thief] = 'You stole the whole pot.';
-      notes[victim] = 'You split and got robbed.';
+      notes[thief] = 'You took the whole pile.';
+      notes[victim] = 'You offered to share and got cleaned out.';
       bump(thief, 'steals');
       bump(victim, 'casualties');
       steals += 1;
@@ -68,14 +68,14 @@ export function resolveSplitOrSteal(input: ResolveInput): Outcome {
   for (const id of input.roster) {
     if (!(id in deltas)) {
       deltas[id] = 0;
-      notes[id] = 'No pairing this round.';
+      notes[id] = 'You were not in a pair.';
     }
   }
 
   const headline =
     steals === 0 && splits === 0
-      ? 'No deals were made.'
-      : `${splits} peaceful split${splits === 1 ? '' : 's'}, ${steals} steal${steals === 1 ? '' : 's'}.`;
+      ? 'Nothing happened.'
+      : `${splits} shared, ${steals} got greedy.`;
 
   return { deltas, headline, notes, stats };
 }

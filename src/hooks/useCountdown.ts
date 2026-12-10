@@ -20,3 +20,22 @@ export function useCountdown(endsAt: number | null): number | null {
 
   return endsAt === null ? null : Math.max(0, endsAt - now);
 }
+
+/** Host clock, refreshed while `active` so live scores can climb. */
+export function useHostNow(active: boolean): number {
+  const [now, setNow] = useState(() => getHostNow());
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    const id = setInterval(() => {
+      setNow(getHostNow());
+    }, 100);
+    return () => {
+      clearInterval(id);
+    };
+  }, [active]);
+
+  return now;
+}

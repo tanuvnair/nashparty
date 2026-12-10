@@ -1,10 +1,13 @@
-/** Shared types for the room, the match state machine, and the six games. */
+/** Shared types for the room, the match state machine, and the games. */
 
 export const GAME_IDS = [
+  'pass-the-bomb',
+  'dead-switch',
+  'overclock',
   'red-blue',
+  'split-or-steal',
   'guess-two-thirds',
   'pirates-gold',
-  'split-or-steal',
   'diners-dilemma',
   'volunteers-dilemma',
 ] as const;
@@ -63,6 +66,83 @@ export interface ProposePayload {
   split: Record<string, number>;
 }
 
+/** Pass the Bomb: the holder offers a word. */
+export interface PassPayload {
+  round: number;
+  word: string;
+}
+
+/** Dead Man's Switch: press or release the core. */
+export interface GripPayload {
+  round: number;
+  holding: boolean;
+}
+
+export type JabTrick = 'flash' | 'flip' | 'fakeout';
+
+/** Dead Man's Switch: spend banked points to rattle one friend. */
+export interface JabPayload {
+  round: number;
+  target: string;
+  trick: JabTrick;
+}
+
+export interface BombLive {
+  kind: 'bomb';
+  /** Stable id for this deal, so the host can keep the hidden fuse across refreshes. */
+  deal: number;
+  holder: string;
+  category: string;
+  prompt: string;
+  used: string[];
+  banked: Record<string, number>;
+  /** Host clock when this player received the bomb. The fuse length stays on the host. */
+  heldAt: number;
+  reject: { word: string; reason: string } | null;
+}
+
+export interface SwitchGrip {
+  holding: boolean;
+  /** Host clock when the current hold started. 0 when released. */
+  since: number;
+  banked: number;
+}
+
+export interface SwitchJab {
+  id: number;
+  from: string;
+  target: string;
+  trick: JabTrick;
+  at: number;
+}
+
+export interface SwitchLive {
+  kind: 'switch';
+  deal: number;
+  startedAt: number;
+  grips: Record<string, SwitchGrip>;
+  jab: SwitchJab | null;
+}
+
+export interface ReactorDump {
+  order: string[];
+  adds: Record<string, number>;
+}
+
+export interface ReactorLive {
+  kind: 'reactor';
+  deal: number;
+  charge: number;
+  banked: Record<string, number>;
+  burst: number;
+  dumps: ReactorDump[];
+  /** Hidden until the core trips, then published so every phone can check the math. */
+  cap: number | null;
+  busted: string | null;
+}
+
+export type LiveState = BombLive | SwitchLive | ReactorLive;
+
 export interface PirateVote {
   proposer: string;
   split: Record<string, number>;
@@ -111,6 +191,8 @@ export interface MatchState {
   defusedBy: string | null;
   /** Players the host removed from this round (left or never locked in). */
   forfeited: string[];
+  /** Public live-game board. Hidden timers stay off this object. */
+  live: LiveState | null;
   /** Host snapshot of the verified moves, published with RESULTS. */
   moves: Record<string, Move | null> | null;
   /** Host-computed per-player score changes, published with RESULTS. */
@@ -130,6 +212,7 @@ export const EMPTY_MATCH: MatchState = {
   pirates: null,
   defusedBy: null,
   forfeited: [],
+  live: null,
   moves: null,
   deltas: null,
 };
@@ -142,6 +225,7 @@ export interface ResolveInput {
   pairs: [string, string | null][];
   pirates: PirateState | null;
   defusedBy: string | null;
+  live: LiveState | null;
 }
 
 /** The result of pure game rules. */
@@ -157,8 +241,7 @@ export interface Outcome {
 export interface GameMeta {
   id: GameId;
   title: string;
-  principle: string;
   blurb: string;
-  mode: 'commit' | 'timer' | 'pirates';
+  mode: 'commit' | 'timer' | 'pirates' | 'bomb' | 'switch' | 'reactor';
   minPlayers: number;
 }

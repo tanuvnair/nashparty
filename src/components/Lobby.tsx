@@ -1,4 +1,5 @@
-import { CopyIcon, PlayIcon, Share2Icon } from 'lucide-react';
+import { CopyIcon, Share2Icon } from 'lucide-react';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -6,13 +7,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import {
   Table,
   TableBody,
@@ -24,7 +23,7 @@ import {
 import { GAME_META } from '@/games/resolvers';
 import { cue } from '@/stage/feedback';
 import { startGame, type RoomSnapshot } from '@/stores/roomStore';
-import { GAME_IDS } from '@/types/game';
+import { GAME_IDS, type GameId } from '@/types/game';
 
 export function inviteUrl(roomId: string): string {
   return `${window.location.origin}${window.location.pathname}#/${roomId}`;
@@ -43,6 +42,10 @@ async function shareInvite(roomId: string, code: string) {
   });
 }
 
+function canStart(room: RoomSnapshot, id: GameId): boolean {
+  return room.players.length >= GAME_META[id].minPlayers && room.hostPresent;
+}
+
 export function Lobby({ room }: { room: RoomSnapshot }) {
   const canShare = 'share' in navigator;
   const leaderboard = room.players
@@ -50,14 +53,43 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
     .sort((a, b) => b.score - a.score);
   const hasScores = Object.keys(room.match.scoresBefore).length > 0;
 
+  useEffect(() => {
+    if (!room.isHost) {
+      return undefined;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      const index = Number(event.key) - 1;
+      const id = GAME_IDS[index];
+      if (id === undefined || !canStart(room, id)) {
+        return;
+      }
+      event.preventDefault();
+      cue('select');
+      startGame(id);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [room]);
+
   return (
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle>Room code</CardTitle>
           <CardDescription>
-            Send friends the invite link. It carries the host&apos;s key, so nobody can fake the
-            host.
+            Send the link. Anyone with it can join, and only you can run the games.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -91,80 +123,87 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Players</CardTitle>
-          <CardAction>
-            <Badge variant="secondary">{room.players.length}</Badge>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex flex-col gap-3">
-            {room.players.map((player) => (
-              <li key={player.id} className="flex animate-pop items-center gap-3">
-                <PlayerAvatar player={player} />
-                <span className="flex-1 truncate">
-                  {player.name}
-                  {player.isSelf && <span className="text-muted-foreground"> (you)</span>}
-                </span>
-                {player.isHost && <Badge variant="gold">Host</Badge>}
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Who&apos;s here</h2>
+        <ul className="flex flex-wrap gap-2">
+          {room.players.map((player) => (
+            <li
+              key={player.id}
+              className="flex items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-1"
+            >
+              <PlayerAvatar player={player} size="sm" />
+              <span className="max-w-32 truncate text-sm">
+                {player.name}
+                {player.isSelf && <span className="text-muted-foreground"> (you)</span>}
+              </span>
+              {player.isHost && <Badge variant="gold">Host</Badge>}
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Pick a game</CardTitle>
-          <CardDescription>
-            {room.isHost
-              ? 'You are the host. Choose what the room plays.'
-              : 'The host chooses the next game.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <section className="flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-3">
+          <h2 className="text-lg font-semibold">What are we playing?</h2>
+          {!room.isHost && (
+            <p className="text-sm text-muted-foreground">The host picks. Heckle them.</p>
+          )}
+        </div>
+        {room.isHost && (
+          <p className="hidden text-sm text-muted-foreground sm:block">
+            Keys 1 through 9 start a game.
+          </p>
+        )}
+        <div className="grid animate-rise grid-cols-1 gap-2 sm:grid-cols-2">
           {GAME_IDS.map((id, index) => {
             const meta = GAME_META[id];
             const enough = room.players.length >= meta.minPlayers;
-            return (
-              <div key={id} className="flex flex-col gap-3">
-                {index > 0 && <Separator />}
-                <div className="flex items-start gap-3">
-                  <div className="flex flex-1 flex-col gap-1">
-                    <span className="font-medium">{meta.title}</span>
-                    <Badge variant="outline">{meta.principle}</Badge>
-                    <p className="text-sm text-muted-foreground">{meta.blurb}</p>
-                  </div>
+            const body = (
+              <>
+                <span className="flex w-full items-baseline justify-between gap-2">
+                  <span className="font-semibold">{meta.title}</span>
                   {room.isHost && (
-                    <Button
-                      disabled={!enough || !room.hostPresent}
-                      aria-label={`Play ${meta.title}`}
-                      onClick={() => {
-                        cue('select');
-                        startGame(id);
-                      }}
-                    >
-                      <PlayIcon data-icon="inline-start" />
-                      Play
-                    </Button>
+                    <span className="font-mono text-xs text-muted-foreground">{index + 1}</span>
                   )}
-                </div>
+                </span>
+                <span className="text-sm text-muted-foreground">{meta.blurb}</span>
                 {room.isHost && !enough && (
-                  <p className="text-sm text-muted-foreground">
-                    Needs at least {meta.minPlayers} players.
-                  </p>
+                  <span className="text-sm text-gold-soft">Needs {meta.minPlayers} people</span>
                 )}
-              </div>
+              </>
+            );
+            const className =
+              'flex min-h-24 flex-col items-start gap-1 rounded-xl border border-border bg-card px-4 py-3 text-left';
+            if (!room.isHost) {
+              return (
+                <div key={id} className={className}>
+                  {body}
+                </div>
+              );
+            }
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`${className} transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50`}
+                disabled={!enough || !room.hostPresent}
+                aria-label={`Play ${meta.title}`}
+                onClick={() => {
+                  cue('select');
+                  startGame(id);
+                }}
+              >
+                {body}
+              </button>
             );
           })}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {hasScores && (
         <Card>
           <CardHeader>
-            <CardTitle>Leaderboard</CardTitle>
+            <CardTitle>Scores</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>

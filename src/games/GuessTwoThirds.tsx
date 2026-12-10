@@ -20,21 +20,18 @@ function Picker({ room }: GameViewProps) {
   const seated = activeParticipants(room.match).includes(room.selfId);
 
   if (!seated) {
-    return <p className="text-sm text-muted-foreground">You are watching this round.</p>;
+    return <p className="text-sm text-muted-foreground">You're just watching this one.</p>;
   }
   if (room.locked) {
     return (
       <p className="animate-pop text-sm text-muted-foreground">
-        Locked in. Only a hash of your guess has left this device.
+        Locked. Only this phone knows your number.
       </p>
     );
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm text-muted-foreground">
-        Closest to two thirds of the room&apos;s average wins 30.
-      </p>
       <div className="text-center font-mono text-7xl font-semibold tabular-nums text-glow-gold">
         {guess}
       </div>
@@ -57,7 +54,7 @@ function Picker({ room }: GameViewProps) {
           }}
         >
           <LockIcon data-icon="inline-start" />
-          Lock in {guess}
+          Lock {guess}
         </Button>
       </Pressable>
     </div>

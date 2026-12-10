@@ -33,7 +33,7 @@ export function ChoicePicker({ room, options, prompt }: ChoicePickerProps) {
   if (!seated) {
     return (
       <p className="text-sm text-muted-foreground">
-        You are watching this round. Join the next one from the lobby.
+        You're just watching this one. You'll be in the next.
       </p>
     );
   }
@@ -41,7 +41,7 @@ export function ChoicePicker({ room, options, prompt }: ChoicePickerProps) {
   if (room.locked) {
     return (
       <p className="animate-pop text-sm text-muted-foreground">
-        Locked in. Only a hash of your choice has left this device.
+        Locked. Only this phone knows what you picked.
       </p>
     );
   }
@@ -89,7 +89,7 @@ export function ChoicePicker({ room, options, prompt }: ChoicePickerProps) {
           }}
         >
           <LockIcon data-icon="inline-start" />
-          Lock in
+          Lock it
         </Button>
       </Pressable>
     </div>

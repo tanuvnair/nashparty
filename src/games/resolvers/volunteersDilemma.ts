@@ -16,21 +16,21 @@ export function resolveVolunteersDilemma(input: ResolveInput): Outcome {
   for (const id of input.roster) {
     if (hero === null) {
       deltas[id] = EXPLOSION_POINTS;
-      notes[id] = 'Nobody moved. The bomb went off.';
+      notes[id] = 'Nobody moved. It blew.';
       stats[id] = { casualties: 1 };
     } else if (id === hero) {
       deltas[id] = 0;
-      notes[id] = 'You took one for the team.';
+      notes[id] = 'You grabbed it. Everyone else scores.';
       stats[id] = { volunteers: 1 };
     } else {
       deltas[id] = SAVED_POINTS;
-      notes[id] = 'Someone else defused it. You got lucky.';
+      notes[id] = 'Someone else grabbed it. You pocket 20.';
     }
   }
 
   return {
     deltas,
-    headline: hero === null ? 'Boom. Everyone waited.' : 'The bomb was defused.',
+    headline: hero === null ? 'Boom. You all waited.' : 'Somebody grabbed it.',
     notes,
     stats,
   };

@@ -11,11 +11,16 @@ import { useSyncExternalStore } from 'react';
 import { activeParticipants } from '@/games/resolvers';
 import {
   planDefuse,
+  planGrip,
+  planJab,
+  planPass,
   planProposal,
   planReturnToLobby,
   planStartGame,
   planTick,
+  type HostStep,
   type HostView,
+  type LiveSecret,
 } from '@/network/host';
 import { generateSalt, hashMove, verifyMove } from '@/network/crypto';
 import { generateRoomCode, openSession, type Session } from '@/network/p2p';
@@ -28,6 +33,7 @@ import {
 import type {
   CommitPayload,
   GameId,
+  JabTrick,
   Ledger,
   MatchState,
   Move,
@@ -100,6 +106,7 @@ let tickTimer: ReturnType<typeof setInterval> | null = null;
 let clockOffset = 0;
 let joinOrder: string[] = [];
 let secret: Secret | null = null;
+let liveSecret: LiveSecret | null = null;
 let verifyCache = new Map<string, { key: string; ok: boolean }>();
 let busyVerifying = false;
 let lastError: string | null = null;
@@ -143,6 +150,43 @@ function hueFor(userId: string): number {
 
 function secretKey(roomId: string): string {
   return `nashparty.secret.${roomId}`;
+}
+
+function liveKey(roomId: string): string {
+  return `nashparty.live.${roomId}`;
+}
+
+function rememberSecret(next: LiveSecret | null, roomId: string): void {
+  liveSecret = next;
+  if (next === null) {
+    sessionStorage.removeItem(liveKey(roomId));
+  } else {
+    sessionStorage.setItem(liveKey(roomId), JSON.stringify(next));
+  }
+}
+
+function restoreLive(roomId: string): void {
+  const raw = sessionStorage.getItem(liveKey(roomId));
+  if (raw === null) {
+    liveSecret = null;
+    return;
+  }
+  try {
+    liveSecret = JSON.parse(raw) as LiveSecret;
+  } catch {
+    liveSecret = null;
+  }
+}
+
+function applyStep(s: Session, step: HostStep | null): void {
+  if (step === null) {
+    return;
+  }
+  if (step.secret !== undefined) {
+    rememberSecret(step.secret, s.roomId);
+  }
+  void s.match.set(step.match);
+  emit();
 }
 
 function persistSecret(roomId: string): void {
@@ -308,6 +352,7 @@ function hostView(s: Session): HostView {
     reveals: view.reveals,
     verified: view.verified,
     now: Date.now(),
+    secret: liveSecret,
   };
 }
 
@@ -317,11 +362,14 @@ function hostTick(): void {
     return;
   }
   for (let i = 0; i < 4; i += 1) {
-    const next = planTick(hostView(s));
-    if (next === null) {
+    const step = planTick(hostView(s));
+    if (step === null) {
       return;
     }
-    void s.match.set(next);
+    if (step.secret !== undefined) {
+      rememberSecret(step.secret, s.roomId);
+    }
+    void s.match.set(step.match);
   }
 }
 
@@ -335,7 +383,8 @@ function maybeReveal(): void {
   if (
     (match.phase !== 'COMMIT' && match.phase !== 'REVEAL') ||
     secret.round !== match.round ||
-    s.reveal.get()?.round === match.round
+    s.reveal.get()?.round === match.round ||
+    (match.game === 'overclock' && match.phase === 'COMMIT')
   ) {
     return;
   }
@@ -364,6 +413,7 @@ function bind(s: Session): void {
   joinOrder = [];
   verifyCache = new Map();
   restoreSecret(s.roomId);
+  restoreLive(s.roomId);
 
   const name = getSavedName() || `Player ${s.self.userId.slice(0, 4)}`;
   void s.profile.set({ name, hue: hueFor(s.self.userId) });
@@ -414,6 +464,32 @@ function bind(s: Session): void {
         return;
       }
       const next = planProposal(hostView(s), context.userId, data.round, data.split);
+      if (next !== null) {
+        void s.match.set(next);
+        emit();
+      }
+    }),
+    s.pass.onMessage((data, context) => {
+      if (!s.isHost) {
+        return;
+      }
+      applyStep(s, planPass(hostView(s), context.userId, data.round, data.word));
+    }),
+    s.grip.onMessage((data, context) => {
+      if (!s.isHost) {
+        return;
+      }
+      const next = planGrip(hostView(s), context.userId, data.round, data.holding);
+      if (next !== null) {
+        void s.match.set(next);
+        emit();
+      }
+    }),
+    s.jab.onMessage((data, context) => {
+      if (!s.isHost) {
+        return;
+      }
+      const next = planJab(hostView(s), context.userId, data.round, data.target, data.trick);
       if (next !== null) {
         void s.match.set(next);
         emit();
@@ -488,9 +564,11 @@ export async function leaveRoom(): Promise<void> {
     tickTimer = null;
   }
   secret = null;
+  liveSecret = null;
   clockOffset = 0;
   if (s !== null) {
     sessionStorage.removeItem(secretKey(s.roomId));
+    sessionStorage.removeItem(liveKey(s.roomId));
     await s.leave();
   }
   snapshot = IDLE;
@@ -547,7 +625,8 @@ export function startGame(game: GameId): boolean {
   if (next === null) {
     return false;
   }
-  void s.match.set(next);
+  rememberSecret(next.secret, s.roomId);
+  void s.match.set(next.match);
   emit();
   return true;
 }
@@ -558,6 +637,7 @@ export function returnToLobby(): void {
   if (s === null || !s.isHost) {
     return;
   }
+  rememberSecret(null, s.roomId);
   void s.match.set(planReturnToLobby(s.match.get(), Date.now()));
   emit();
 }
@@ -576,11 +656,11 @@ export async function lockIn(move: Move): Promise<void> {
   }
   const match = s.match.get();
   const me = s.self.userId;
-  if (
-    match.phase !== 'COMMIT' ||
-    !activeParticipants(match).includes(me) ||
-    s.commit.get()?.round === match.round
-  ) {
+  const already = s.commit.get()?.round === match.round;
+  if (match.phase !== 'COMMIT' || !activeParticipants(match).includes(me)) {
+    return;
+  }
+  if (already && match.game !== 'overclock') {
     return;
   }
   const salt = generateSalt();
@@ -625,4 +705,54 @@ export function submitProposal(split: Record<string, number>): void {
     return;
   }
   void s.propose.send({ round, split });
+}
+
+/** Pass the Bomb: offer a word to the host. */
+export function passBomb(word: string): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  const round = s.match.get().round;
+  if (s.isHost) {
+    applyStep(s, planPass(hostView(s), s.self.userId, round, word));
+    return;
+  }
+  void s.pass.send({ round, word });
+}
+
+/** Dead Man's Switch: tell the host you are holding or that you let go. */
+export function setGrip(holding: boolean): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  const round = s.match.get().round;
+  if (s.isHost) {
+    const next = planGrip(hostView(s), s.self.userId, round, holding);
+    if (next !== null) {
+      void s.match.set(next);
+      emit();
+    }
+    return;
+  }
+  void s.grip.send({ round, holding });
+}
+
+/** Dead Man's Switch: spend banked points to rattle one friend. */
+export function jabPlayer(target: string, trick: JabTrick): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  const round = s.match.get().round;
+  if (s.isHost) {
+    const next = planJab(hostView(s), s.self.userId, round, target, trick);
+    if (next !== null) {
+      void s.match.set(next);
+      emit();
+    }
+    return;
+  }
+  void s.jab.send({ round, target, trick });
 }

@@ -9,10 +9,10 @@ export function SplitOrSteal({ room }: GameViewProps) {
 
   const prompt =
     pair === undefined ? null : partnerId === null ? (
-      'You have no partner this round. Sit tight.'
+      'No partner this round. Sit this one out.'
     ) : (
       <>
-        You are paired with <strong>{nameOf(room.players, partnerId)}</strong> for a 40 point pot.
+        You and <strong>{nameOf(room.players, partnerId)}</strong>, one pile of 40.
       </>
     );
 
@@ -28,8 +28,8 @@ export function SplitOrSteal({ room }: GameViewProps) {
               room={room}
               prompt={prompt}
               options={[
-                { value: 'SPLIT', label: 'SPLIT', caption: '+20 each', variant: 'gold' },
-                { value: 'STEAL', label: 'STEAL', caption: '+40 or 0', variant: 'crimson' },
+                { value: 'SPLIT', label: 'Split', caption: 'Share the 40', variant: 'gold' },
+                { value: 'STEAL', label: 'Steal', caption: 'Try for all of it', variant: 'crimson' },
               ]}
             />
           )

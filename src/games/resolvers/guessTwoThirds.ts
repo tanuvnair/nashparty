@@ -27,12 +27,12 @@ export function resolveGuessTwoThirds(input: ResolveInput): Outcome {
       guesses.push({ id, guess: move });
     } else {
       deltas[id] = 0;
-      notes[id] = 'No valid guess this round.';
+      notes[id] = 'You never locked a number.';
     }
   }
 
   if (guesses.length === 0) {
-    return { deltas, headline: 'Nobody guessed.', notes, stats };
+    return { deltas, headline: 'Nobody locked a number.', notes, stats };
   }
 
   const average = guesses.reduce((sum, g) => sum + g.guess, 0) / guesses.length;
@@ -43,14 +43,12 @@ export function resolveGuessTwoThirds(input: ResolveInput): Outcome {
     const distance = Math.abs(guess - target);
     const won = distance - best <= EPSILON;
     deltas[id] = won ? GUESS_WIN_POINTS : 0;
-    notes[id] = won
-      ? `Guessed ${guess}, closest to the target by ${distance.toFixed(2)}.`
-      : `Guessed ${guess}, missed the target by ${distance.toFixed(2)}.`;
+    notes[id] = won ? `${guess} was the closest.` : `${guess} wasn't close enough.`;
   }
 
   return {
     deltas,
-    headline: `Average ${average.toFixed(2)}, target ${target.toFixed(2)}.`,
+    headline: `The average was ${average.toFixed(0)}. Two thirds of that is ${target.toFixed(0)}.`,
     notes,
     stats,
   };

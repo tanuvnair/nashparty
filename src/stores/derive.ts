@@ -75,6 +75,7 @@ export function deriveResults(
     pairs: match.pairs,
     pirates: match.pirates,
     defusedBy: match.defusedBy,
+    live: match.live,
   });
 
   const disputed =

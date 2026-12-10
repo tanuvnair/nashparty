@@ -13,12 +13,15 @@ import type { GameId } from '@/types/game';
 
 import { hints } from './hints';
 import { COLORS } from './palette';
+import { BombScene } from './scenes/BombScene';
 import { DinersScene } from './scenes/DinersScene';
 import { GuessScene } from './scenes/GuessScene';
 import { HomeScene } from './scenes/HomeScene';
 import { PiratesScene } from './scenes/PiratesScene';
+import { ReactorScene } from './scenes/ReactorScene';
 import { RedBlueScene } from './scenes/RedBlueScene';
 import { SplitStealScene } from './scenes/SplitStealScene';
+import { SwitchScene } from './scenes/SwitchScene';
 import { VolunteersScene } from './scenes/VolunteersScene';
 import { Dust, damp } from './kit';
 import type { StageContext, StageFrame, StageScene } from './types';
@@ -27,6 +30,9 @@ export type SceneId = 'home' | GameId;
 
 const FACTORIES: Record<SceneId, (ctx: StageContext) => StageScene> = {
   home: (ctx) => new HomeScene(ctx),
+  'pass-the-bomb': (ctx) => new BombScene(ctx),
+  'dead-switch': (ctx) => new SwitchScene(ctx),
+  overclock: (ctx) => new ReactorScene(ctx),
   'red-blue': (ctx) => new RedBlueScene(ctx),
   'guess-two-thirds': (ctx) => new GuessScene(ctx),
   'pirates-gold': (ctx) => new PiratesScene(ctx),

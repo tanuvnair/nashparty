@@ -113,10 +113,10 @@ export function resolvePiratesGold(input: ResolveInput): Outcome {
 
   for (const id of input.roster) {
     deltas[id] = 0;
-    notes[id] = 'Walked the plank and left empty handed.';
+    notes[id] = 'You walked. Nothing for you.';
   }
   if (pirates === null) {
-    return { deltas, headline: 'No pirates.', notes, stats };
+    return { deltas, headline: 'The ship was empty.', notes, stats };
   }
 
   const last = pirates.history.at(-1);
@@ -124,21 +124,21 @@ export function resolvePiratesGold(input: ResolveInput): Outcome {
   if (last?.passed) {
     for (const [id, coins] of Object.entries(last.split)) {
       deltas[id] = coins;
-      notes[id] = `The crew accepted the plan. You got ${coins} coins.`;
+      notes[id] = `The crew took the deal. You got ${coins} coins.`;
     }
-    headline = `Deal struck ${last.yes} to ${last.no} after ${pirates.eliminated.length} walked the plank.`;
+    headline = `The crew took the deal, ${last.yes} to ${last.no}.`;
   } else {
     const winner = pirates.alive[0];
     if (winner !== undefined) {
       deltas[winner] = PIRATE_COINS;
-      notes[winner] = 'Last pirate standing. All 100 coins.';
+      notes[winner] = 'Last one standing. All 100 coins are yours.';
     }
-    headline = 'Mutiny after mutiny. One pirate took everything.';
+    headline = 'Mutiny after mutiny. One pirate took the lot.';
   }
 
   for (const id of pirates.eliminated) {
     stats[id] = { casualties: 1 };
-    notes[id] = 'Voted off the ship.';
+    notes[id] = 'They voted you off.';
   }
 
   return { deltas, headline, notes, stats };

@@ -10,10 +10,10 @@ export function DinersDilemma({ room }: GameViewProps) {
         picker={
           <ChoicePicker
             room={room}
-            prompt="The whole bill is split equally. Your score is enjoyment minus your share."
+            prompt="You all split whatever gets ordered."
             options={[
-              { value: 'SALAD', label: 'SALAD', caption: '+15 for $4', variant: 'cobalt' },
-              { value: 'STEAK', label: 'STEAK', caption: '+35 for $28', variant: 'crimson' },
+              { value: 'SALAD', label: 'Salad', caption: 'Cheap and fine', variant: 'cobalt' },
+              { value: 'STEAK', label: 'Steak', caption: 'Showy and pricey', variant: 'crimson' },
             ]}
           />
         }

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { Move, PirateState, ResolveInput } from '@/types/game';
 
+import { exampleWord, judgeWord } from './categories';
+import { resolveDeadSwitch, switchMultiplier, switchPoints } from './deadSwitch';
 import { resolveDinersDilemma } from './dinersDilemma';
+import { replayReactor, resolveOverclock } from './overclock';
+import { resolvePassTheBomb } from './passTheBomb';
 import { resolveGuessTwoThirds } from './guessTwoThirds';
 import {
   advancePirates,
@@ -22,6 +26,7 @@ function input(moves: Record<string, Move | null>, extra: Partial<ResolveInput> 
     pairs: [],
     pirates: null,
     defusedBy: null,
+    live: null,
     ...extra,
   };
 }
@@ -189,5 +194,106 @@ describe("pirate's gold", () => {
       input({ a: null, b: null, c: null }, { pirates: step.pirates }),
     );
     expect(out.deltas).toEqual({ a: 50, b: 25, c: 25 });
+  });
+});
+
+describe('pass the bomb words', () => {
+  it('accepts a sticky word and rejects a repeat', () => {
+    expect(judgeWord('sticky', 'Honey!', []).ok).toBe(false);
+    expect(judgeWord('sticky', 'honey', [])).toEqual({ ok: true, normal: 'honey' });
+    expect(judgeWord('sticky', 'honey', ['honey']).ok).toBe(false);
+    expect(judgeWord('sticky', 'chair', []).ok).toBe(false);
+  });
+
+  it('keeps prefix words inside the room dictionary', () => {
+    const word = exampleWord('pre:str');
+    expect(word).not.toBeNull();
+    expect(judgeWord('pre:str', word ?? '', []).ok).toBe(true);
+    expect(judgeWord('pre:str', 'straaa', []).ok).toBe(false);
+  });
+});
+
+describe('pass the bomb scoring', () => {
+  it('punishes the holder and keeps everyone else their passes', () => {
+    const out = resolvePassTheBomb(
+      input(
+        { a: null, b: null },
+        {
+          live: {
+            kind: 'bomb',
+            deal: 1,
+            holder: 'a',
+            category: 'sticky',
+            prompt: 'Things that are sticky',
+            used: ['honey'],
+            banked: { b: 6 },
+            heldAt: 0,
+            reject: null,
+          },
+        },
+      ),
+    );
+    expect(out.deltas).toEqual({ a: -18, b: 6 });
+    expect(out.stats['a']).toEqual({ casualties: 1 });
+  });
+});
+
+describe('dead man\'s switch', () => {
+  it('climbs from 1x toward 10x and pays more the longer you cling', () => {
+    expect(switchMultiplier(0)).toBe(1);
+    expect(switchMultiplier(20_000)).toBe(10);
+    expect(switchPoints(10_000)).toBeGreaterThan(switchPoints(5_000));
+    expect(switchPoints(10_000)).toBe(15);
+  });
+
+  it('zeroes anyone still holding and keeps a clean release', () => {
+    const out = resolveDeadSwitch(
+      input(
+        { a: null, b: null },
+        {
+          live: {
+            kind: 'switch',
+            deal: 1,
+            startedAt: 0,
+            grips: {
+              a: { holding: true, since: 0, banked: 20 },
+              b: { holding: false, since: 0, banked: 12 },
+            },
+            jab: null,
+          },
+        },
+      ),
+    );
+    expect(out.deltas).toEqual({ a: 0, b: 12 });
+  });
+});
+
+describe('overclock', () => {
+  it('stops on the shove that crosses the hidden cap', () => {
+    const replay = replayReactor(
+      [{ order: ['a', 'b', 'c'], adds: { a: 5, b: 5, c: 10 } }],
+      9,
+    );
+    expect(replay.busted).toBe('b');
+    expect(replay.banked).toEqual({ a: 5 });
+    expect(replay.charge).toBe(5);
+    const out = resolveOverclock(
+      input(
+        { a: null, b: null, c: null },
+        {
+          live: {
+            kind: 'reactor',
+            deal: 1,
+            charge: replay.charge,
+            banked: replay.banked,
+            burst: 1,
+            dumps: [{ order: ['a', 'b', 'c'], adds: { a: 5, b: 5, c: 10 } }],
+            cap: 9,
+            busted: 'b',
+          },
+        },
+      ),
+    );
+    expect(out.deltas).toEqual({ a: 5, b: 0, c: 0 });
   });
 });

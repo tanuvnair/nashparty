@@ -61,3 +61,11 @@ export function countdownTick(secondsLeft: number, urgency: number): void {
     vibrate(50);
   }
 }
+
+/** Heartbeat for a hidden fuse. The holder gets the haptic. */
+export function tensionBeat(urgency: number, mine: boolean): void {
+  sfx.heartbeat(urgency);
+  if (mine && urgency > 0.72) {
+    vibrate(24);
+  }
+}

@@ -22,12 +22,12 @@ export function resolveDinersDilemma(input: ResolveInput): Outcome {
       diners.push({ id, dish: STEAK });
     } else {
       deltas[id] = 0;
-      notes[id] = 'You skipped dinner.';
+      notes[id] = 'You never ordered.';
     }
   }
 
   if (diners.length === 0) {
-    return { deltas, headline: 'Nobody ordered.', notes, stats };
+    return { deltas, headline: 'Nobody ordered a thing.', notes, stats };
   }
 
   const bill = diners.reduce((sum, d) => sum + d.dish.price, 0);
@@ -40,12 +40,14 @@ export function resolveDinersDilemma(input: ResolveInput): Outcome {
     if (isSteak) {
       steaks += 1;
     }
-    notes[id] = `${isSteak ? 'Steak' : 'Salad'}: ${dish.enjoyment} enjoyment minus a $${share.toFixed(2)} share.`;
+    notes[id] = isSteak
+      ? `Steak. ${dish.enjoyment} of joy, minus your $${share.toFixed(2)} of the bill.`
+      : `Salad. ${dish.enjoyment} of joy, minus your $${share.toFixed(2)} of the bill.`;
   }
 
   return {
     deltas,
-    headline: `Bill $${bill} split ${diners.length} ways: $${share.toFixed(2)} each, ${steaks} steak${steaks === 1 ? '' : 's'}.`,
+    headline: `The bill is $${bill}. That's $${share.toFixed(2)} each, and ${steaks} of you ordered steak.`,
     notes,
     stats,
   };

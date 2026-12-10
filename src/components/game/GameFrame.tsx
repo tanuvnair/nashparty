@@ -30,11 +30,11 @@ import type { Phase } from '@/types/game';
 
 const PHASE_LABEL: Record<Phase, string> = {
   LOBBY: 'Lobby',
-  PROPOSE: 'Drafting',
-  COMMIT: 'Lock in',
-  REVEAL: 'Revealing',
+  PROPOSE: 'The offer',
+  COMMIT: 'Your move',
+  REVEAL: 'Show it',
   TIMER: 'Live',
-  RESULTS: 'Results',
+  RESULTS: 'The damage',
 };
 
 interface GameFrameProps {
@@ -83,7 +83,7 @@ export function GameFrame({ room, hint, children }: GameFrameProps) {
               <AlertDialogHeader>
                 <AlertDialogTitle>End this game?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Everyone returns to the lobby and this round is discarded.
+                  Everyone goes back to the lobby. This round does not count.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

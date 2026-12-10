@@ -21,6 +21,13 @@ import { ensureRoom, getSavedName, leaveRoom, useRoom, type RoomSnapshot } from 
 import type { GameId } from '@/types/game';
 
 const GAME_VIEWS: Record<GameId, ComponentType<GameViewProps>> = {
+  'pass-the-bomb': lazy(() =>
+    import('@/games/PassTheBomb').then((m) => ({ default: m.PassTheBomb })),
+  ),
+  'dead-switch': lazy(() =>
+    import('@/games/DeadSwitch').then((m) => ({ default: m.DeadSwitch })),
+  ),
+  overclock: lazy(() => import('@/games/Overclock').then((m) => ({ default: m.Overclock }))),
   'red-blue': lazy(() =>
     import('@/games/RedBlueDilemma').then((m) => ({ default: m.RedBlueDilemma })),
   ),
@@ -58,7 +65,12 @@ function useRoomCues(room: RoomSnapshot): void {
     if (match.phase === 'REVEAL') {
       cue('reveal');
     } else if (match.phase === 'RESULTS' && results !== null) {
-      if (match.game === 'volunteers-dilemma' && match.defusedBy === null) {
+      if (
+        (match.game === 'volunteers-dilemma' && match.defusedBy === null) ||
+        match.game === 'pass-the-bomb' ||
+        match.game === 'dead-switch' ||
+        (match.game === 'overclock' && match.live?.kind === 'reactor' && match.live.busted === selfId)
+      ) {
         cue('boom');
         return;
       }
@@ -70,7 +82,7 @@ function useRoomCues(room: RoomSnapshot): void {
         match.game === 'split-or-steal' && (results.outcome.stats[selfId]?.casualties ?? 0) > 0;
       cue(stolenFrom ? 'betrayal' : mine > 0 ? 'win' : 'lose');
     }
-  }, [match.round, match.phase, match.game, match.defusedBy, results, selfId]);
+  }, [match.round, match.phase, match.game, match.defusedBy, match.live, results, selfId]);
 }
 
 function RoomBody({ room }: { room: RoomSnapshot }) {
@@ -87,7 +99,7 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
   const announcement =
     match.phase === 'RESULTS' && room.results !== null
       ? `Results. ${room.results.outcome.headline}`
-      : `${GAME_META[match.game].title}. Phase: ${match.phase.toLowerCase()}.`;
+      : `${GAME_META[match.game].title}.`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -97,7 +109,7 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
       {spectating && (
         <Alert>
           <AlertTitle>Spectating</AlertTitle>
-          <AlertDescription>You joined mid-game. You will be dealt in next round.</AlertDescription>
+          <AlertDescription>You joined mid-game. You'll be dealt in next round.</AlertDescription>
         </Alert>
       )}
       <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -146,7 +158,7 @@ function RoomShell() {
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4">
         <h1 className="sr-only">Joining room</h1>
         <p role="status" className="animate-pulse-soft text-center text-sm text-muted-foreground">
-          Finding your friends through public relays...
+          Finding your friends...
         </p>
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-40 w-full" />
@@ -155,7 +167,7 @@ function RoomShell() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-4 pb-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-4 pb-10 md:max-w-xl">
       <header className="flex items-center gap-2">
         <h1 className="sr-only">Room {room.code}</h1>
         <Badge variant="gold">
