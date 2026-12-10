@@ -134,6 +134,15 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
         {outcome.notes[room.selfId] !== undefined && (
           <p className="text-sm text-muted-foreground">{outcome.notes[room.selfId]}</p>
         )}
+
+        {!room.isHost && (
+          <p
+            role="status"
+            className="animate-pulse-soft text-center text-sm text-muted-foreground"
+          >
+            Waiting for the host to pick what&apos;s next.
+          </p>
+        )}
       </CardContent>
       <CardFooter>
         {room.isHost ? (
@@ -154,9 +163,7 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
               <Kbd>Esc</Kbd>
             </Button>
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Waiting on the host.</p>
-        )}
+        ) : null}
         <ShareReceiptButton room={room} />
       </CardFooter>
     </Card>

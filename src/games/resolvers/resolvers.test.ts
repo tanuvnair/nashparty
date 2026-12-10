@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { Move, ResolveInput } from '@/types/game';
 
-import { exampleWord, judgeWord } from './categories';
+import {
+  CATEGORIES,
+  exampleWord,
+  installDictionary,
+  isDictionaryLoaded,
+  judgeWord,
+  mightBeValidLater,
+} from './categories';
 import { resolveDeadSwitch, switchMultiplier, switchPoints } from './deadSwitch';
 import { replayReactor, resolveOverclock } from './overclock';
 import { resolvePassTheBomb } from './passTheBomb';
@@ -69,6 +76,32 @@ describe('pass the bomb words', () => {
     expect(word).not.toBeNull();
     expect(judgeWord('pre:str', word ?? '', []).ok).toBe(true);
     expect(judgeWord('pre:str', 'straaa', []).ok).toBe(false);
+  });
+
+  it('accepts its own example in every category before the word list loads', () => {
+    for (const category of CATEGORIES) {
+      expect(judgeWord(category.id, category.example, []).ok, category.id).toBe(true);
+    }
+  });
+
+  it('accepts plurals and rejects a plural of a word already said', () => {
+    expect(judgeWord('animals', 'dogs', []).ok).toBe(true);
+    expect(judgeWord('animals', 'ponies', []).ok).toBe(false);
+    expect(judgeWord('animals', 'foxes', []).ok).toBe(true);
+    expect(judgeWord('animals', 'dogs', ['dog']).ok).toBe(false);
+    expect(judgeWord('animals', 'dog', ['dogs']).ok).toBe(false);
+  });
+
+  it('judges letter categories against the full word list once it loads', () => {
+    expect(judgeWord('pre:str', 'strudel', []).ok).toBe(false);
+    expect(mightBeValidLater('pre:str', 'strudel', [])).toBe(true);
+    expect(mightBeValidLater('animals', 'strudel', [])).toBe(false);
+    installDictionary('strudel\nstrumpet\nzzz\n');
+    expect(isDictionaryLoaded()).toBe(true);
+    expect(judgeWord('pre:str', 'strudel', []).ok).toBe(true);
+    expect(judgeWord('pre:str', 'strudel', ['strudel']).ok).toBe(false);
+    expect(judgeWord('pre:str', 'strzzz', []).ok).toBe(false);
+    expect(mightBeValidLater('pre:str', 'strzzz', [])).toBe(false);
   });
 });
 

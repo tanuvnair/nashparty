@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { activeParticipants } from '@/games/resolvers';
+import { loadDictionary } from '@/games/resolvers/categories';
 import {
   planBegin,
   planGrip,
@@ -425,6 +426,11 @@ function maybeReveal(): void {
 }
 
 function onNetworkChange(): void {
+  // Pass the Bomb checks words against a full word list. Fetch it during the
+  // ready screen so it is in place before the bomb is lit.
+  if (session?.match.get().game === 'pass-the-bomb') {
+    void loadDictionary();
+  }
   emit();
   maybeReveal();
   scheduleHostTick();

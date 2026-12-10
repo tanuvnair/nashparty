@@ -4,7 +4,7 @@ import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
-import { judgeWord } from '@/games/resolvers/categories';
+import { judgeWord, mightBeValidLater } from '@/games/resolvers/categories';
 import { bombHeat } from '@/games/resolvers/passTheBomb';
 import { nameOf } from '@/lib/format';
 import { tensionBeat } from '@/stage/feedback';
@@ -43,6 +43,14 @@ export function PassTheBomb({ room }: GameViewProps) {
     }
     const judged = judgeWord(live.category, word, live.used);
     if (!judged.ok) {
+      if (mightBeValidLater(live.category, word, live.used)) {
+        // The word list is still downloading. The host has the final say.
+        setLocalReason(null);
+        setDirty(false);
+        setWord('');
+        passBomb(word.trim().toLowerCase());
+        return;
+      }
       setLocalReason(judged.reason);
       return;
     }
