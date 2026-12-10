@@ -114,6 +114,36 @@
   html {
     @apply font-sans;
     }
+  /* Tailwind v4 preflight resets buttons to the default arrow cursor. Restore a
+     pointer on every interactive control, and a plain cursor when disabled. */
+  :where(
+      button,
+      summary,
+      select,
+      [role='button'],
+      [role='radio'],
+      [role='checkbox'],
+      [role='switch'],
+      [role='tab'],
+      [role='menuitem'],
+      [role='option'],
+      [role='combobox'],
+      [role='slider'],
+      [data-slot='slider-thumb'],
+      input[type='checkbox'],
+      input[type='radio'],
+      input[type='range'],
+      label[for]
+    ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
+  }
+  :where(button, [role='button'], [role='radio'], [role='checkbox'], [role='switch'], [role='tab']):is(
+      :disabled,
+      [aria-disabled='true'],
+      [data-disabled]
+    ) {
+    cursor: not-allowed;
+  }
 }
 
 html,
