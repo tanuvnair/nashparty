@@ -6,6 +6,7 @@ import { copyInvite, Lobby } from '@/components/Lobby';
 import { NameGate } from '@/components/NameGate';
 import { ReadyScreen } from '@/components/ReadyScreen';
 import { Scoreboard } from '@/components/Scoreboard';
+import { SettingsDialog } from '@/components/SettingsDialog';
 import { SoundToggle } from '@/components/SoundToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -188,6 +189,7 @@ function RoomShell() {
           </span>
         )}
         <div className={`flex items-center gap-2 ${inLobby ? 'ml-auto' : ''}`}>
+          <SettingsDialog room={room} />
           <SoundToggle />
           {!inLobby && (
             <Tooltip>

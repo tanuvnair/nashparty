@@ -209,7 +209,6 @@ export function DeadSwitch({ room }: GameViewProps) {
                   variant="outline"
                   size="lg"
                   aria-keyshortcuts={item.key}
-                  className="whitespace-normal"
                   disabled={!seated || selected === null || banked < SWITCH_COST}
                   onClick={() => {
                     if (selected === null) {
@@ -219,7 +218,7 @@ export function DeadSwitch({ room }: GameViewProps) {
                     jabPlayer(selected, item.trick);
                   }}
                 >
-                  <span className="flex flex-wrap items-center justify-center gap-2">
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <span>{item.label}</span>
                     <Kbd>{item.key}</Kbd>
                   </span>
