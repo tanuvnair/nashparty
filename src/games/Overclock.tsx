@@ -70,7 +70,7 @@ export function Overclock({ room }: GameViewProps) {
   }, [bid, deciding, shove]);
 
   return (
-    <GameFrame room={room} hint="The ceiling is a secret. Do nothing and we shove 1 in for you.">
+    <GameFrame room={room} hint="Add 1, 5, or 10. Push the meter past the secret limit and you get 0. If you pick nothing, you add 1.">
       {live === null ? (
         <p className="text-sm text-muted-foreground">The core is still warming up.</p>
       ) : (

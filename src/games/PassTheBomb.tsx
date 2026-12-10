@@ -53,7 +53,7 @@ export function PassTheBomb({ room }: GameViewProps) {
   }
 
   return (
-    <GameFrame room={room} hint="Don't be the one holding it.">
+    <GameFrame room={room} hint="Holding the bomb? Type a word that fits the topic and pass it on.">
       {live === null ? (
         <p className="text-sm text-muted-foreground">The bomb is still being lit.</p>
       ) : (

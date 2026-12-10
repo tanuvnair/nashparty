@@ -72,9 +72,6 @@ export function deriveResults(
   const outcome = resolveGame(match.game, {
     roster: match.roster,
     moves,
-    pairs: match.pairs,
-    pirates: match.pirates,
-    defusedBy: match.defusedBy,
     live: match.live,
   });
 
@@ -109,10 +106,8 @@ export function cumulativeLedger(
   }
   if (results !== null) {
     for (const [id, inc] of Object.entries(results.outcome.stats)) {
-      const entry = ledger[id] ?? { steals: 0, casualties: 0, volunteers: 0 };
-      entry.steals += inc.steals ?? 0;
+      const entry = ledger[id] ?? { casualties: 0 };
       entry.casualties += inc.casualties ?? 0;
-      entry.volunteers += inc.volunteers ?? 0;
       ledger[id] = entry;
     }
   }

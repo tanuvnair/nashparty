@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import type { GameViewProps } from '@/components/game/GameFrame';
 import { copyInvite, Lobby } from '@/components/Lobby';
 import { NameGate } from '@/components/NameGate';
+import { ReadyScreen } from '@/components/ReadyScreen';
 import { Scoreboard } from '@/components/Scoreboard';
 import { SoundToggle } from '@/components/SoundToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -15,8 +16,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { GAME_META } from '@/games/resolvers';
 import { formatRoomCode, parseRoomId } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
-import { setDraft, setSelection } from '@/stage/hints';
+import { setSelection } from '@/stage/hints';
 import { useKey } from '@/hooks/useKey';
+import { useSettledFlag } from '@/hooks/useSettledFlag';
 import { ensureRoom, getSavedName, leaveRoom, useRoom, type RoomSnapshot } from '@/stores/roomStore';
 import type { GameId } from '@/types/game';
 
@@ -34,18 +36,6 @@ const GAME_VIEWS: Record<GameId, ComponentType<GameViewProps>> = {
   'guess-two-thirds': lazy(() =>
     import('@/games/GuessTwoThirds').then((m) => ({ default: m.GuessTwoThirds })),
   ),
-  'pirates-gold': lazy(() =>
-    import('@/games/PiratesGold').then((m) => ({ default: m.PiratesGold })),
-  ),
-  'split-or-steal': lazy(() =>
-    import('@/games/SplitOrSteal').then((m) => ({ default: m.SplitOrSteal })),
-  ),
-  'diners-dilemma': lazy(() =>
-    import('@/games/DinersDilemma').then((m) => ({ default: m.DinersDilemma })),
-  ),
-  'volunteers-dilemma': lazy(() =>
-    import('@/games/VolunteersDilemma').then((m) => ({ default: m.VolunteersDilemma })),
-  ),
 };
 
 /** Plays sounds and haptics as the shared match moves between phases. */
@@ -60,13 +50,11 @@ function useRoomCues(room: RoomSnapshot): void {
     }
     lastKey.current = key;
     setSelection(null);
-    setDraft(null);
 
     if (match.phase === 'REVEAL') {
       cue('reveal');
     } else if (match.phase === 'RESULTS' && results !== null) {
       if (
-        (match.game === 'volunteers-dilemma' && match.defusedBy === null) ||
         match.game === 'pass-the-bomb' ||
         match.game === 'dead-switch' ||
         (match.game === 'overclock' && match.live?.kind === 'reactor' && match.live.busted === selfId)
@@ -78,11 +66,9 @@ function useRoomCues(room: RoomSnapshot): void {
       if (mine === undefined) {
         return;
       }
-      const stolenFrom =
-        match.game === 'split-or-steal' && (results.outcome.stats[selfId]?.casualties ?? 0) > 0;
-      cue(stolenFrom ? 'betrayal' : mine > 0 ? 'win' : 'lose');
+      cue(mine > 0 ? 'win' : 'lose');
     }
-  }, [match.round, match.phase, match.game, match.defusedBy, match.live, results, selfId]);
+  }, [match.round, match.phase, match.game, match.live, results, selfId]);
 }
 
 function RoomBody({ room }: { room: RoomSnapshot }) {
@@ -91,6 +77,10 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
 
   if (match.phase === 'LOBBY' || match.game === null) {
     return <Lobby room={room} />;
+  }
+
+  if (match.phase === 'READY') {
+    return <ReadyScreen room={room} />;
   }
 
   const GameView = GAME_VIEWS[match.game];
@@ -115,6 +105,9 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
   );
 }
 
+const HOST_GONE_DELAY_MS = 3_000;
+const HOST_MISSING_DELAY_MS = 8_000;
+
 function RoomShell() {
   const room = useRoom();
   const navigate = useNavigate();
@@ -133,6 +126,13 @@ function RoomShell() {
       document.title = 'nashparty';
     };
   }, [room.code]);
+
+  // A host who is merely slow to connect must not look like a host who left.
+  const hostGone = useSettledFlag(room.status === 'ready' && !room.hostPresent, HOST_GONE_DELAY_MS);
+  const hostMissing = useSettledFlag(
+    room.status === 'ready' && !room.isHost && room.hostId === '',
+    HOST_MISSING_DELAY_MS,
+  );
 
   if (room.status === 'error') {
     return (
@@ -223,11 +223,19 @@ function RoomShell() {
           <AlertDescription>{room.error}</AlertDescription>
         </Alert>
       )}
-      {!room.hostPresent && (
+      {hostGone && (
         <Alert variant="destructive">
           <AlertTitle>The host left</AlertTitle>
           <AlertDescription>
             Only the room&apos;s creator can run games. Start a new room to keep playing.
+          </AlertDescription>
+        </Alert>
+      )}
+      {hostMissing && (
+        <Alert>
+          <AlertTitle>Still looking for the host</AlertTitle>
+          <AlertDescription>
+            Check that the room code is right. Only the person who made the room can start games.
           </AlertDescription>
         </Alert>
       )}

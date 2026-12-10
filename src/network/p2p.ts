@@ -20,13 +20,12 @@ import type {
 
 import type {
   CommitPayload,
-  DefusePayload,
   GripPayload,
   JabPayload,
   MatchState,
   PassPayload,
-  ProposePayload,
   Profile,
+  ReadyPayload,
   RevealPayload,
 } from '@/types/game';
 import { EMPTY_MATCH } from '@/types/game';
@@ -124,8 +123,7 @@ export interface Session {
   profile: UserState<Profile | null>;
   commit: UserState<CommitPayload | null>;
   reveal: UserState<RevealPayload | null>;
-  defuse: MessageAction<DefusePayload>;
-  propose: MessageAction<ProposePayload>;
+  ready: MessageAction<ReadyPayload>;
   pass: MessageAction<PassPayload>;
   grip: MessageAction<GripPayload>;
   jab: MessageAction<JabPayload>;
@@ -170,8 +168,7 @@ export async function openSession(options: OpenOptions): Promise<Session> {
   const profile = room.makeUserState<Profile | null>('profile', null);
   const commit = room.makeUserState<CommitPayload | null>('commit', null);
   const reveal = room.makeUserState<RevealPayload | null>('reveal', null);
-  const defuse = room.makeAction<DefusePayload>('defuse');
-  const propose = room.makeAction<ProposePayload>('propose');
+  const ready = room.makeAction<ReadyPayload>('ready');
   const pass = room.makeAction<PassPayload>('pass');
   const grip = room.makeAction<GripPayload>('grip');
   const jab = room.makeAction<JabPayload>('jab');
@@ -187,8 +184,7 @@ export async function openSession(options: OpenOptions): Promise<Session> {
     profile,
     commit,
     reveal,
-    defuse,
-    propose,
+    ready,
     pass,
     grip,
     jab,

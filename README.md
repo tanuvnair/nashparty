@@ -8,12 +8,13 @@ The site is a static bundle (Vite, `base: './'`) that works on GitHub Pages. Roo
 
 | Game | Idea |
 | --- | --- |
+| Pass the Bomb | A hidden fuse. Type a word that fits the topic to pass the bomb on. |
+| Dead Man's Switch | Hold to earn points, let go before a hidden timer ends. |
+| Overclock | Add 1, 5, or 10 to a shared meter. Cross the hidden limit and you get nothing. |
 | Red or Blue | Stag hunt. Red is safe, Blue only pays if half the room joins. |
-| Two Thirds of the Average | Level-k reasoning. Closest to two thirds of the average wins. |
-| The Pirate's Gold | Backward induction. The captain proposes a split, everyone votes. |
-| Split or Steal | Prisoner's dilemma over a 40 point pot. |
-| The Diner's Dilemma | Tragedy of the commons. Steak is tasty, the bill is shared. |
-| The Volunteer's Dilemma | A 15 second bomb. Someone has to defuse it. |
+| Two-Thirds | Level-k reasoning. Closest to two thirds of the average wins. |
+
+Before every game, each player reads the rules and taps ready. The host chooses in the lobby what percent of the room must be ready (100 by default), and no clock runs until that many are.
 
 ## How cheating is prevented
 
@@ -22,7 +23,7 @@ The site is a static bundle (Vite, `base: './'`) that works on GitHub Pages. Roo
 3. **Verify.** Every peer re-hashes every reveal. A mismatch voids that move and shows a tamper warning.
 4. **Recompute.** Scores are recalculated locally from verified reveals. If the host's published numbers disagree, you are told.
 
-The invite link is an 8-digit room code, `#/48291736`. The player who opens the room is the host; every peer drops match updates from anyone else. The Volunteer's Dilemma has no hidden information, so it skips commit-reveal.
+The invite link is an 8-digit room code, `#/48291736`. The player who opens the room is the host; every peer drops match updates from anyone else.
 
 ## Stack
 
@@ -38,7 +39,7 @@ The invite link is an 8-digit room code, `#/48291736`. The player who opens the 
 npm install
 npm run dev      # http://localhost:5173
 npm run lint     # must be clean
-npm test         # Vitest: crypto, host planner, and all six resolvers
+npm test         # Vitest: crypto, host planner, and every game resolver
 npm run build    # type-check and production bundle in dist/
 ```
 

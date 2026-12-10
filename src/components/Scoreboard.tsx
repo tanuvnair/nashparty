@@ -1,6 +1,5 @@
 import { RotateCcwIcon, DoorOpenIcon } from 'lucide-react';
 
-import { PirateHistory } from '@/components/game/PirateHistory';
 import { Flip } from '@/components/Spring';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShareReceiptButton } from '@/components/ShareReceiptButton';
@@ -33,12 +32,6 @@ import type { Move } from '@/types/game';
 const MOVE_LABEL: Record<string, string> = {
   RED: 'Red',
   BLUE: 'Blue',
-  SPLIT: 'Split',
-  STEAL: 'Steal',
-  SALAD: 'Salad',
-  STEAK: 'Steak',
-  YES: 'Accept',
-  NO: 'Reject',
 };
 
 function describeMove(move: Move | null | undefined): string {
@@ -140,10 +133,6 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
 
         {outcome.notes[room.selfId] !== undefined && (
           <p className="text-sm text-muted-foreground">{outcome.notes[room.selfId]}</p>
-        )}
-
-        {match.pirates !== null && (
-          <PirateHistory history={match.pirates.history} players={room.players} />
         )}
       </CardContent>
       <CardFooter>

@@ -19,13 +19,6 @@ import {
   rollCap,
 } from '@/games/resolvers/overclock';
 import { PASS_POINTS, rollFuseMs } from '@/games/resolvers/passTheBomb';
-import { VOLUNTEER_BOMB_MS } from '@/games/resolvers/volunteersDilemma';
-import {
-  advancePirates,
-  defaultProposal,
-  validateProposal,
-} from '@/games/resolvers/piratesGold';
-import { pairRoster } from '@/games/resolvers/splitOrSteal';
 import type {
   BombLive,
   CommitPayload,
@@ -44,7 +37,6 @@ import { EMPTY_MATCH } from '@/types/game';
 
 export const COMMIT_MS = 45_000;
 export const REVEAL_MS = 15_000;
-export const PROPOSE_MS = 60_000;
 
 /** Hidden numbers that must never ride along in the shared match. */
 export interface LiveSecret {
@@ -97,7 +89,7 @@ export function shuffle<T>(items: readonly T[], random: () => number = secureRan
 }
 
 function emptyLedgerEntry(): LedgerEntry {
-  return { steals: 0, casualties: 0, volunteers: 0 };
+  return { casualties: 0 };
 }
 
 /** Adds ledger increments from a finished game. */
@@ -111,9 +103,7 @@ export function mergeLedger(
   }
   for (const [id, increments] of Object.entries(stats)) {
     const entry = merged[id] ?? emptyLedgerEntry();
-    entry.steals += increments.steals ?? 0;
     entry.casualties += increments.casualties ?? 0;
-    entry.volunteers += increments.volunteers ?? 0;
     merged[id] = entry;
   }
   return merged;
@@ -126,9 +116,6 @@ function resolveFromMatch(match: MatchState, moves: Record<string, Move | null>)
   return resolveGame(match.game, {
     roster: match.roster,
     moves,
-    pairs: match.pairs,
-    pirates: match.pirates,
-    defusedBy: match.defusedBy,
     live: match.live,
   });
 }
@@ -168,6 +155,7 @@ export function planReturnToLobby(match: MatchState, now: number): MatchState {
   return {
     ...EMPTY_MATCH,
     hostUserId: folded.hostUserId,
+    readyPercent: folded.readyPercent,
     round: folded.round,
     scoresBefore: folded.scoresBefore,
     ledgerBefore: folded.ledgerBefore,
@@ -193,28 +181,96 @@ function freshSecret(deal: number, patch: Partial<LiveSecret>): LiveSecret {
   };
 }
 
-/** Starts `game` from the lobby (or straight from results for a rematch). */
+/**
+ * How many people must be ready before a game begins. Always a whole person,
+ * never fewer than two (or everyone, in a room of one), never more than the room.
+ */
+export function readyNeeded(percent: number, present: number): number {
+  const wanted = Math.ceil((percent * present) / 100);
+  return Math.min(present, Math.max(Math.min(2, present), wanted));
+}
+
+export const MIN_READY_PERCENT = 10;
+
+/** Host: change how much of the room must be ready. Only meaningful in the lobby. */
+export function planSetReadyPercent(match: MatchState, percent: number, now: number): MatchState | null {
+  const clean = Math.round(Math.min(100, Math.max(MIN_READY_PERCENT, percent)));
+  if (match.phase !== 'LOBBY' || clean === match.readyPercent) {
+    return null;
+  }
+  return { ...match, readyPercent: clean, stamp: now };
+}
+
+/**
+ * Opens `game` on the ready screen, from the lobby or straight from results
+ * for a rematch. Nothing runs until enough players say they are ready.
+ */
 export function planStartGame(
   match: MatchState,
   game: GameId,
   presentIds: string[],
   now: number,
+): MatchState | null {
+  const base = match.phase === 'LOBBY' ? match : planReturnToLobby(match, now);
+  if (presentIds.length < GAME_META[game].minPlayers) {
+    return null;
+  }
+  const host = base.hostUserId;
+  return {
+    ...base,
+    phase: 'READY',
+    game,
+    roster: [],
+    // The host just picked this game, so they are ready already.
+    ready: presentIds.includes(host) ? [host] : [],
+    stamp: now,
+    forfeited: [],
+    live: null,
+    moves: null,
+    deltas: null,
+    endsAt: null,
+  };
+}
+
+/** A player marks themselves ready or not ready. */
+export function planReady(view: HostView, fromId: string, ready: boolean): MatchState | null {
+  const { match, presentIds, now } = view;
+  if (match.phase !== 'READY' || !presentIds.includes(fromId)) {
+    return null;
+  }
+  const already = match.ready.includes(fromId);
+  if (already === ready) {
+    return null;
+  }
+  return {
+    ...match,
+    stamp: now,
+    ready: ready ? [...match.ready, fromId] : match.ready.filter((id) => id !== fromId),
+  };
+}
+
+/** Moves the ready screen into the game itself, with everyone who is here. */
+export function planBegin(
+  match: MatchState,
+  presentIds: string[],
+  now: number,
   random: () => number = secureRandom,
 ): StartedGame | null {
-  const base = match.phase === 'LOBBY' ? match : planReturnToLobby(match, now);
+  const game = match.game;
+  if (match.phase !== 'READY' || game === null) {
+    return null;
+  }
   const meta = GAME_META[game];
   if (presentIds.length < meta.minPlayers) {
     return null;
   }
   const roster = shuffle(presentIds, random);
+  const base = match;
   const next: MatchState = {
     ...base,
-    game,
     roster,
+    ready: [],
     stamp: now,
-    pairs: [],
-    pirates: null,
-    defusedBy: null,
     forfeited: [],
     live: null,
     moves: null,
@@ -282,40 +338,12 @@ export function planStartGame(
       secret: freshSecret(deal, { capacity: rollCap(random) }),
     };
   }
-  if (meta.mode === 'timer') {
-    return {
-      match: {
-        ...next,
-        round: base.round + 1,
-        phase: 'TIMER',
-        endsAt: now + VOLUNTEER_BOMB_MS,
-      },
-      secret: null,
-    };
-  }
-  if (meta.mode === 'pirates') {
-    return {
-      match: {
-        ...next,
-        phase: 'PROPOSE',
-        endsAt: now + PROPOSE_MS,
-        pirates: {
-          alive: roster,
-          eliminated: [],
-          proposal: null,
-          history: [],
-        },
-      },
-      secret: null,
-    };
-  }
   return {
     match: {
       ...next,
       round: base.round + 1,
       phase: 'COMMIT',
       endsAt: now + COMMIT_MS,
-      pairs: game === 'split-or-steal' ? pairRoster(roster) : [],
     },
     secret: null,
   };
@@ -475,84 +503,6 @@ function finishResults(
   };
 }
 
-/** The pirate captain submits a split; the host validates and opens voting. */
-export function planProposal(
-  view: HostView,
-  fromId: string,
-  round: number,
-  split: Record<string, number>,
-): MatchState | null {
-  const { match, now } = view;
-  const pirates = match.pirates;
-  if (
-    match.phase !== 'PROPOSE' ||
-    pirates === null ||
-    round !== match.round ||
-    pirates.alive[0] !== fromId ||
-    !validateProposal(pirates.alive, split)
-  ) {
-    return null;
-  }
-  return {
-    ...match,
-    phase: 'COMMIT',
-    round: match.round + 1,
-    stamp: now,
-    endsAt: now + COMMIT_MS,
-    forfeited: [],
-    pirates: { ...pirates, proposal: split },
-  };
-}
-
-/** The first valid defuse before the deadline wins the dilemma. */
-export function planDefuse(
-  view: HostView,
-  fromId: string,
-  round: number,
-): MatchState | null {
-  const { match, now } = view;
-  if (
-    match.phase !== 'TIMER' ||
-    round !== match.round ||
-    match.defusedBy !== null ||
-    !match.roster.includes(fromId) ||
-    (match.endsAt !== null && now > match.endsAt)
-  ) {
-    return null;
-  }
-  return finishResults({ ...match, defusedBy: fromId }, {}, now);
-}
-
-function planProposeTick(view: HostView): MatchState | null {
-  const { match, presentIds, now } = view;
-  const pirates = match.pirates;
-  const proposer = pirates?.alive[0];
-  if (pirates === null || proposer === undefined) {
-    return null;
-  }
-
-  if (!presentIds.includes(proposer)) {
-    // The captain left the ship. Treat it as a rejected proposal.
-    const alive = pirates.alive.slice(1);
-    const nextPirates = {
-      ...pirates,
-      alive,
-      eliminated: [...pirates.eliminated, proposer],
-      proposal: null,
-    };
-    if (alive.length <= 1) {
-      return finishResults({ ...match, pirates: nextPirates }, {}, now);
-    }
-    return { ...match, stamp: now, endsAt: now + PROPOSE_MS, pirates: nextPirates };
-  }
-
-  if (match.endsAt !== null && now >= match.endsAt) {
-    // The captain stalled, so the host proposes an even split on their behalf.
-    return planProposal(view, proposer, match.round, defaultProposal(pirates.alive));
-  }
-  return null;
-}
-
 function planCommitTick(view: HostView): MatchState | null {
   const { match, presentIds, commits, now } = view;
   const present = new Set(presentIds);
@@ -637,20 +587,6 @@ function planRevealTick(view: HostView): MatchState | null {
     return settleReactor(view, moves);
   }
 
-  if (match.game === 'pirates-gold' && match.pirates !== null) {
-    const advance = advancePirates(match.pirates, moves);
-    if (!advance.done) {
-      return {
-        ...match,
-        phase: 'PROPOSE',
-        stamp: now,
-        endsAt: now + PROPOSE_MS,
-        forfeited: [],
-        pirates: advance.pirates,
-      };
-    }
-    return finishResults({ ...match, pirates: advance.pirates }, moves, now);
-  }
   return finishResults(match, moves, now);
 }
 
@@ -687,19 +623,27 @@ function planTimerTick(view: HostView): HostStep | null {
     if (view.secret?.deal === match.live.deal && blow !== null && blow !== undefined && now >= blow) {
       return step(finishResults(match, {}, now));
     }
-    return null;
-  }
-  if (match.endsAt !== null && now >= match.endsAt) {
-    return step(finishResults(match, {}, now));
   }
   return null;
+}
+
+/** Starts the game once enough of the people who are here have said they are ready. */
+function planReadyTick(view: HostView): HostStep | null {
+  const { match, presentIds, now } = view;
+  const present = new Set(presentIds);
+  const ready = match.ready.filter((id) => present.has(id)).length;
+  if (ready < readyNeeded(match.readyPercent, presentIds.length)) {
+    return null;
+  }
+  const started = planBegin(match, presentIds, now, randomOf(view));
+  return started === null ? null : { match: started.match, secret: started.secret };
 }
 
 /** Advances the match when its current phase has everything it needs. */
 export function planTick(view: HostView): HostStep | null {
   switch (view.match.phase) {
-    case 'PROPOSE':
-      return asStep(planProposeTick(view));
+    case 'READY':
+      return planReadyTick(view);
     case 'COMMIT':
       return asStep(planCommitTick(view));
     case 'REVEAL':

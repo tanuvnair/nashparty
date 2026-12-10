@@ -10,12 +10,13 @@ import { useSyncExternalStore } from 'react';
 
 import { activeParticipants } from '@/games/resolvers';
 import {
-  planDefuse,
+  planBegin,
   planGrip,
   planJab,
   planPass,
-  planProposal,
+  planReady,
   planReturnToLobby,
+  planSetReadyPercent,
   planStartGame,
   planTick,
   type HostStep,
@@ -280,7 +281,9 @@ function buildSnapshot(s: Session, status: RoomStatus, error: string | null): Ro
     selfId: s.self.userId,
     hostId: s.hostId,
     isHost: s.isHost,
-    hostPresent: s.isHost || present.includes(s.hostId),
+    // Until the host's state arrives we do not know who the host is, which is
+    // different from the host having left.
+    hostPresent: s.isHost || s.hostId === '' || present.includes(s.hostId),
     players,
     match,
     commits,
@@ -453,24 +456,15 @@ function bind(s: Session): void {
     s.profile.onChange(() => emit()),
     s.commit.onChange(() => onNetworkChange()),
     s.reveal.onChange(() => onNetworkChange()),
-    s.defuse.onMessage((data, context) => {
+    s.ready.onMessage((data, context) => {
       if (!s.isHost) {
         return;
       }
-      const next = planDefuse(hostView(s), context.userId, data.round);
+      const next = planReady(hostView(s), context.userId, data.ready);
       if (next !== null) {
         void s.match.set(next);
         emit();
-      }
-    }),
-    s.propose.onMessage((data, context) => {
-      if (!s.isHost) {
-        return;
-      }
-      const next = planProposal(hostView(s), context.userId, data.round, data.split);
-      if (next !== null) {
-        void s.match.set(next);
-        emit();
+        hostTick();
       }
     }),
     s.pass.onMessage((data, context) => {
@@ -644,7 +638,7 @@ export function updateName(name: string): void {
   }
 }
 
-/** Host: start `game` with everyone currently connected. */
+/** Host: open `game` on the ready screen. It begins once enough players are ready. */
 export function startGame(game: GameId): boolean {
   const s = session;
   if (s === null || !s.isHost) {
@@ -654,10 +648,57 @@ export function startGame(game: GameId): boolean {
   if (next === null) {
     return false;
   }
-  rememberSecret(next.secret, s.roomId);
-  void s.match.set(next.match);
+  rememberSecret(null, s.roomId);
+  void s.match.set(next);
   emit();
   return true;
+}
+
+/** Marks this player ready or not ready on the ready screen. */
+export function setReady(ready: boolean): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  if (s.isHost) {
+    const next = planReady(hostView(s), s.self.userId, ready);
+    if (next !== null) {
+      void s.match.set(next);
+      emit();
+      hostTick();
+    }
+    return;
+  }
+  void s.ready.send({ ready });
+}
+
+/** Host: begin now, without waiting for everyone who is not ready yet. */
+export function beginNow(): boolean {
+  const s = session;
+  if (s === null || !s.isHost) {
+    return false;
+  }
+  const started = planBegin(s.match.get(), presentIds(s), Date.now());
+  if (started === null) {
+    return false;
+  }
+  rememberSecret(started.secret, s.roomId);
+  void s.match.set(started.match);
+  emit();
+  return true;
+}
+
+/** Host: choose what share of the room must be ready before a game begins. */
+export function setReadyPercent(percent: number): void {
+  const s = session;
+  if (s === null || !s.isHost) {
+    return;
+  }
+  const next = planSetReadyPercent(s.match.get(), percent, Date.now());
+  if (next !== null) {
+    void s.match.set(next);
+    emit();
+  }
 }
 
 /** Host: leave the results screen. */
@@ -698,42 +739,6 @@ export async function lockIn(move: Move): Promise<void> {
   persistSecret(s.roomId);
   await s.commit.set({ round: match.round, hash });
   onNetworkChange();
-}
-
-/** Volunteer's Dilemma: ask the host to register a defuse. */
-export function defuseBomb(): void {
-  const s = session;
-  if (s === null) {
-    return;
-  }
-  const round = s.match.get().round;
-  if (s.isHost) {
-    const next = planDefuse(hostView(s), s.self.userId, round);
-    if (next !== null) {
-      void s.match.set(next);
-      emit();
-    }
-    return;
-  }
-  void s.defuse.send({ round });
-}
-
-/** Pirate captain: publish a split for the crew to vote on. */
-export function submitProposal(split: Record<string, number>): void {
-  const s = session;
-  if (s === null) {
-    return;
-  }
-  const round = s.match.get().round;
-  if (s.isHost) {
-    const next = planProposal(hostView(s), s.self.userId, round, split);
-    if (next !== null) {
-      void s.match.set(next);
-      emit();
-    }
-    return;
-  }
-  void s.propose.send({ round, split });
 }
 
 /** Pass the Bomb: offer a word to the host. */

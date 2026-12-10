@@ -136,7 +136,7 @@ export function DeadSwitch({ room }: GameViewProps) {
           {faker} cashed out!
         </p>
       )}
-      <GameFrame room={room} hint="Let go before it pops.">
+      <GameFrame room={room} hint="Hold to earn points. Let go to keep them. Still holding when it pops means 0 for the round.">
         {live === null || grip === undefined ? (
           <p className="text-sm text-muted-foreground">The core is still spinning up.</p>
         ) : (

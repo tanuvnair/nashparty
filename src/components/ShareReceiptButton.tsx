@@ -25,7 +25,7 @@ export function ShareReceiptButton({ room }: { room: RoomSnapshot }) {
       }}
     >
       <ReceiptTextIcon data-icon="inline-start" />
-      Betrayal receipt
+      Damage receipt
     </Button>
   );
 }

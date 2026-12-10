@@ -5,11 +5,7 @@ export const GAME_IDS = [
   'dead-switch',
   'overclock',
   'red-blue',
-  'split-or-steal',
   'guess-two-thirds',
-  'pirates-gold',
-  'diners-dilemma',
-  'volunteers-dilemma',
 ] as const;
 
 export type GameId = (typeof GAME_IDS)[number];
@@ -19,7 +15,7 @@ export type Move = string | number;
 
 export type Phase =
   | 'LOBBY'
-  | 'PROPOSE'
+  | 'READY'
   | 'COMMIT'
   | 'REVEAL'
   | 'TIMER'
@@ -54,16 +50,9 @@ export interface RevealPayload {
   salt: string;
 }
 
-/** Message a player sends to the host to defuse the bomb. */
-export interface DefusePayload {
-  round: number;
-}
-
-/** Message the current pirate captain sends to the host. */
-export interface ProposePayload {
-  round: number;
-  /** Coins offered to each living pirate. Must sum to 100. */
-  split: Record<string, number>;
+/** Message a player sends to the host to mark themselves ready or not ready. */
+export interface ReadyPayload {
+  ready: boolean;
 }
 
 /** Pass the Bomb: the holder offers a word. */
@@ -143,28 +132,9 @@ export interface ReactorLive {
 
 export type LiveState = BombLive | SwitchLive | ReactorLive;
 
-export interface PirateVote {
-  proposer: string;
-  split: Record<string, number>;
-  yes: number;
-  no: number;
-  passed: boolean;
-}
-
-export interface PirateState {
-  /** Living pirates in rank order. `alive[0]` is the current proposer. */
-  alive: string[];
-  eliminated: string[];
-  /** The public proposal currently being voted on. */
-  proposal: Record<string, number> | null;
-  history: PirateVote[];
-}
-
 export interface LedgerEntry {
-  steals: number;
   /** Times this player lost something to another player or to the room. */
   casualties: number;
-  volunteers: number;
 }
 
 export type Ledger = Record<string, LedgerEntry>;
@@ -177,8 +147,15 @@ export interface MatchState {
   round: number;
   phase: Phase;
   game: GameId | null;
-  /** Participants of this game. Rank order for Pirate's Gold. */
+  /** Participants of this game. Empty until the game begins. */
   roster: string[];
+  /**
+   * Percent of the people in the room who must be ready before a game starts.
+   * Set by the host in the lobby and kept between games.
+   */
+  readyPercent: number;
+  /** Players who have marked themselves ready while the phase is READY. */
+  ready: string[];
   /** Cumulative scores before the current game was played. */
   scoresBefore: Record<string, number>;
   /** Cumulative ledger before the current game was played. */
@@ -187,10 +164,6 @@ export interface MatchState {
   stamp: number;
   /** Deadline of the current phase (host clock), if any. */
   endsAt: number | null;
-  /** Split or Steal pairings. `null` marks the player who sits out. */
-  pairs: [string, string | null][];
-  pirates: PirateState | null;
-  defusedBy: string | null;
   /** Players the host removed from this round (left or never locked in). */
   forfeited: string[];
   /** Public live-game board. Hidden timers stay off this object. */
@@ -201,19 +174,20 @@ export interface MatchState {
   deltas: Record<string, number> | null;
 }
 
+export const DEFAULT_READY_PERCENT = 100;
+
 export const EMPTY_MATCH: MatchState = {
   hostUserId: '',
   round: 0,
   phase: 'LOBBY',
   game: null,
   roster: [],
+  readyPercent: DEFAULT_READY_PERCENT,
+  ready: [],
   scoresBefore: {},
   ledgerBefore: {},
   stamp: 0,
   endsAt: null,
-  pairs: [],
-  pirates: null,
-  defusedBy: null,
   forfeited: [],
   live: null,
   moves: null,
@@ -225,9 +199,6 @@ export interface ResolveInput {
   roster: string[];
   /** `null` means forfeited, absent, or tampered. */
   moves: Record<string, Move | null>;
-  pairs: [string, string | null][];
-  pirates: PirateState | null;
-  defusedBy: string | null;
   live: LiveState | null;
 }
 
@@ -244,10 +215,10 @@ export interface Outcome {
 export interface GameMeta {
   id: GameId;
   title: string;
-  /** One line on the picker. Enough to choose, not the whole rule. */
+  /** One or two plain sentences on the picker. Enough to choose, not the whole rule. */
   blurb: string;
-  /** Three beats, shown in order the first time this game starts. */
+  /** Three short steps shown on the ready screen before every game. */
   steps: readonly [string, string, string];
-  mode: 'commit' | 'timer' | 'pirates' | 'bomb' | 'switch' | 'reactor';
+  mode: 'commit' | 'bomb' | 'switch' | 'reactor';
   minPlayers: number;
 }

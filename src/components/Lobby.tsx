@@ -6,6 +6,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { Slider } from '@/components/ui/slider';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
@@ -18,7 +19,8 @@ import {
 import { GAME_META } from '@/games/resolvers';
 import { formatRoomCode } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
-import { startGame, type RoomSnapshot } from '@/stores/roomStore';
+import { MIN_READY_PERCENT } from '@/network/host';
+import { setReadyPercent, startGame, type RoomSnapshot } from '@/stores/roomStore';
 import { GAME_IDS, type GameId } from '@/types/game';
 
 export function inviteUrl(roomId: string): string {
@@ -136,6 +138,29 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Ready check</h2>
+        <p className="text-sm text-muted-foreground">
+          Before each game, players read the rules and tap ready. The game starts when{' '}
+          <span className="font-mono tabular-nums text-foreground">{room.match.readyPercent}%</span>{' '}
+          of the room is ready{room.match.readyPercent === 100 ? ' (everyone)' : ''}.
+        </p>
+        {room.isHost && (
+          <Slider
+            min={MIN_READY_PERCENT}
+            max={100}
+            step={10}
+            value={[room.match.readyPercent]}
+            aria-label="Percent of players that must be ready"
+            onValueChange={([value]) => {
+              if (value !== undefined) {
+                setReadyPercent(value);
+              }
+            }}
+          />
+        )}
       </section>
 
       <section className="flex flex-col gap-3">

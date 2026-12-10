@@ -14,15 +14,11 @@ import type { GameId } from '@/types/game';
 import { hints } from './hints';
 import { COLORS } from './palette';
 import { BombScene } from './scenes/BombScene';
-import { DinersScene } from './scenes/DinersScene';
 import { GuessScene } from './scenes/GuessScene';
 import { HomeScene } from './scenes/HomeScene';
-import { PiratesScene } from './scenes/PiratesScene';
 import { ReactorScene } from './scenes/ReactorScene';
 import { RedBlueScene } from './scenes/RedBlueScene';
-import { SplitStealScene } from './scenes/SplitStealScene';
 import { SwitchScene } from './scenes/SwitchScene';
-import { VolunteersScene } from './scenes/VolunteersScene';
 import { Dust, damp } from './kit';
 import type { StageContext, StageFrame, StageScene } from './types';
 
@@ -35,10 +31,6 @@ const FACTORIES: Record<SceneId, (ctx: StageContext) => StageScene> = {
   overclock: (ctx) => new ReactorScene(ctx),
   'red-blue': (ctx) => new RedBlueScene(ctx),
   'guess-two-thirds': (ctx) => new GuessScene(ctx),
-  'pirates-gold': (ctx) => new PiratesScene(ctx),
-  'split-or-steal': (ctx) => new SplitStealScene(ctx),
-  'diners-dilemma': (ctx) => new DinersScene(ctx),
-  'volunteers-dilemma': (ctx) => new VolunteersScene(ctx),
 };
 
 interface Slot {
@@ -54,7 +46,7 @@ interface PostPipeline {
 type NetworkInformationNavigator = Navigator & { connection?: { saveData?: boolean } };
 
 function sceneIdFor(game: GameId | null, phase: string): SceneId {
-  return phase === 'LOBBY' || game === null ? 'home' : game;
+  return phase === 'LOBBY' || phase === 'READY' || game === null ? 'home' : game;
 }
 
 export class Stage {

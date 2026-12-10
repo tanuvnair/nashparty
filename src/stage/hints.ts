@@ -6,19 +6,12 @@
 export interface StageHints {
   /** The move the local player has selected but not yet locked in. */
   selection: string | number | null;
-  /** Pirate captain's draft: coins by player id. */
-  draft: Record<string, number> | null;
 }
 
 export const hints: StageHints = {
   selection: null,
-  draft: null,
 };
 
 export function setSelection(selection: StageHints['selection']): void {
   hints.selection = selection;
-}
-
-export function setDraft(draft: StageHints['draft']): void {
-  hints.draft = draft;
 }

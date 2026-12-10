@@ -4,7 +4,7 @@ import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 
 export function RedBlueDilemma({ room }: GameViewProps) {
   return (
-    <GameFrame room={room} hint={null}>
+    <GameFrame room={room}>
       <CommitGameBody
         room={room}
         picker={
@@ -12,7 +12,7 @@ export function RedBlueDilemma({ room }: GameViewProps) {
             room={room}
             options={[
               { value: 'RED', label: 'Red', caption: 'Safe 10', variant: 'crimson' },
-              { value: 'BLUE', label: 'Blue', caption: '25 if half join', variant: 'cobalt' },
+              { value: 'BLUE', label: 'Blue', caption: '25 if half pick Blue', variant: 'cobalt' },
             ]}
           />
         }

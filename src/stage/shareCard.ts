@@ -1,4 +1,4 @@
-/** Renders the shareable "betrayal receipt" PNG on an offscreen canvas. */
+/** Renders the shareable "damage receipt" PNG on an offscreen canvas. */
 
 import { formatRoomCode } from '@/network/p2p';
 import type { RoomSnapshot } from '@/stores/roomStore';
@@ -14,7 +14,7 @@ function css(color: number): string {
 
 export interface ReceiptStats {
   code: string;
-  ruthless: { name: string; steals: number } | null;
+  burned: { name: string; hits: number } | null;
   casualties: number;
   standings: { name: string; score: number }[];
 }
@@ -22,19 +22,19 @@ export interface ReceiptStats {
 /** Reduces the cumulative ledger and scores to what the receipt prints. */
 export function receiptStats(room: RoomSnapshot): ReceiptStats {
   const nameFor = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
-  let ruthless: ReceiptStats['ruthless'] = null;
+  let burned: ReceiptStats['burned'] = null;
   let casualties = 0;
   for (const [id, entry] of Object.entries(room.ledger)) {
     casualties += entry.casualties;
-    if (entry.steals > 0 && (ruthless === null || entry.steals > ruthless.steals)) {
-      ruthless = { name: nameFor(id), steals: entry.steals };
+    if (entry.casualties > 0 && (burned === null || entry.casualties > burned.hits)) {
+      burned = { name: nameFor(id), hits: entry.casualties };
     }
   }
   const standings = room.players
     .map((p) => ({ name: p.name, score: room.scores[p.id] ?? 0 }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
-  return { code: room.code, ruthless, casualties, standings };
+  return { code: room.code, burned, casualties, standings };
 }
 
 export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
@@ -75,7 +75,7 @@ export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
 
   ctx.fillStyle = css(COLORS.ivory);
   ctx.font = `500 40px ${font}`;
-  ctx.fillText('BETRAYAL RECEIPT', 110, 250);
+  ctx.fillText('DAMAGE RECEIPT', 110, 250);
 
   ctx.fillStyle = `${css(COLORS.ivory)}99`;
   ctx.font = `500 34px ${mono}`;
@@ -90,16 +90,16 @@ export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
 
   ctx.fillStyle = `${css(COLORS.ivory)}99`;
   ctx.font = `500 30px ${font}`;
-  ctx.fillText('MOST RUTHLESS', 110, 440);
+  ctx.fillText('MOST BURNED', 110, 440);
   ctx.fillStyle = css(COLORS.crimson);
   ctx.font = `700 76px ${font}`;
-  ctx.fillText(stats.ruthless?.name ?? 'Nobody dared', 110, 530, WIDTH - 220);
+  ctx.fillText(stats.burned?.name ?? 'Nobody', 110, 530, WIDTH - 220);
   ctx.fillStyle = css(COLORS.ivory);
   ctx.font = `500 34px ${font}`;
   ctx.fillText(
-    stats.ruthless === null
-      ? 'Not a single steal. Suspicious.'
-      : `Stole ${stats.ruthless.steals} time${stats.ruthless.steals === 1 ? '' : 's'}`,
+    stats.burned === null
+      ? 'Not a single casualty. Suspicious.'
+      : `Burned ${stats.burned.hits} time${stats.burned.hits === 1 ? '' : 's'}`,
     110,
     585,
   );
@@ -149,7 +149,7 @@ export async function shareReceipt(room: RoomSnapshot): Promise<'shared' | 'down
   if ('canShare' in navigator && navigator.canShare({ files: [file] })) {
     await navigator.share({
       files: [file],
-      title: 'nashparty betrayal receipt',
+      title: 'nashparty damage receipt',
       text: `Room #${formatRoomCode(room.code)} on nashparty`,
     });
     return 'shared';
