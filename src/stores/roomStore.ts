@@ -359,6 +359,25 @@ function hostView(s: Session): HostView {
   };
 }
 
+let hostTickQueued = false;
+
+/**
+ * Runs `hostTick` on a fresh task. `match.set` notifies listeners synchronously,
+ * before the write is queued. A tick run from inside that notification would
+ * queue its own write first, and the shared state would then keep the older
+ * value and silently drop the newer one.
+ */
+function scheduleHostTick(): void {
+  if (hostTickQueued) {
+    return;
+  }
+  hostTickQueued = true;
+  setTimeout(() => {
+    hostTickQueued = false;
+    hostTick();
+  }, 0);
+}
+
 function hostTick(): void {
   const s = session;
   if (s === null || !s.isHost) {
@@ -408,7 +427,7 @@ function maybeReveal(): void {
 function onNetworkChange(): void {
   emit();
   maybeReveal();
-  hostTick();
+  scheduleHostTick();
   void verifyReveals();
 }
 
@@ -464,7 +483,7 @@ function bind(s: Session): void {
       if (next !== null) {
         void s.match.set(next);
         emit();
-        hostTick();
+        scheduleHostTick();
       }
     }),
     s.pass.onMessage((data, context) => {
@@ -665,7 +684,7 @@ export function setReady(ready: boolean): void {
     if (next !== null) {
       void s.match.set(next);
       emit();
-      hostTick();
+      scheduleHostTick();
     }
     return;
   }
