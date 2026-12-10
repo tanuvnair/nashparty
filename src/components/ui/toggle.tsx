@@ -24,7 +24,7 @@ const toggleVariants = cva(
           "h-10 min-w-10 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         sm: "h-9 min-w-9 rounded-[min(var(--radius-md),12px)] px-3 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 min-w-12 px-4 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xl: "h-20 min-w-32 flex-1 px-6 text-xl font-semibold tracking-wide",
+        xl: "h-auto min-h-20 min-w-0 flex-1 whitespace-normal px-3 py-3 text-center text-base font-semibold sm:px-4 sm:text-lg",
       },
     },
     defaultVariants: {

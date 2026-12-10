@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import {
   Card,
   CardContent,
@@ -60,8 +61,9 @@ export function NameGate({ onDone }: NameGateProps) {
                 />
                 {error !== null && <FieldError>{error}</FieldError>}
               </Field>
-              <Button type="submit" size="lg">
+              <Button type="submit" size="lg" aria-keyshortcuts="Enter">
                 Join the room
+                <Kbd>Enter</Kbd>
               </Button>
             </FieldGroup>
           </form>

@@ -3,23 +3,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { LockStatus } from '@/components/game/LockStatus';
 import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { shortcutBlocked } from '@/hooks/useKey';
 import { nameOf } from '@/lib/format';
 import { cue } from '@/stage/feedback';
 import { lockIn } from '@/stores/roomStore';
 
 const CHUNKS = [1, 5, 10] as const;
-
-function blockedTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return (
-    target.isContentEditable ||
-    target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    document.querySelector('[role="dialog"]') !== null
-  );
-}
+const CHUNK_KEY: Record<(typeof CHUNKS)[number], string> = { 1: '1', 5: '5', 10: '0' };
 
 function nextChunk(current: number | null): 1 | 5 | 10 {
   if (current === null || current < 5) {
@@ -56,7 +47,7 @@ export function Overclock({ room }: GameViewProps) {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || event.type !== 'keydown' || blockedTarget(event.target) || !deciding) {
+      if (event.repeat || shortcutBlocked(event) || !deciding) {
         return;
       }
       if (event.code === 'Space') {
@@ -86,16 +77,14 @@ export function Overclock({ room }: GameViewProps) {
         <div className="flex flex-col gap-4">
           <div className="text-center">
             <p className="font-mono text-6xl font-semibold tabular-nums text-glow-gold">{live.charge}</p>
-            <p className="text-sm text-muted-foreground">in the core, and nobody knows the max</p>
+            <p className="text-sm text-muted-foreground">in the core</p>
           </div>
           {deciding ? (
             <>
-              <p className="text-center text-sm text-muted-foreground">
-                {bid === null ? 'Pick a shove. Space steps it up.' : `You're stuffing +${bid}. You can still change it.`}
+              <p className="flex flex-wrap items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+                <Kbd>Space</Kbd>
+                {bid === null ? 'steps the shove up.' : `steps it. You're stuffing +${bid}.`}
               </p>
-              <Button type="button" size="lg" className="h-16" disabled={!seated} onClick={() => shove(nextChunk(bid))}>
-                Pump
-              </Button>
               <div className="grid grid-cols-3 gap-2">
                 {CHUNKS.map((amount) => (
                   <Button
@@ -104,10 +93,13 @@ export function Overclock({ room }: GameViewProps) {
                     size="lg"
                     variant={bid === amount ? 'default' : 'outline'}
                     className="h-14"
+                    aria-keyshortcuts={CHUNK_KEY[amount]}
                     disabled={!seated}
+                    aria-pressed={bid === amount}
                     onClick={() => shove(amount)}
                   >
                     +{amount}
+                    <Kbd>{CHUNK_KEY[amount]}</Kbd>
                   </Button>
                 ))}
               </div>

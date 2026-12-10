@@ -130,9 +130,13 @@ describe('host planner', () => {
 
   it('folds results into cumulative scores when returning to the lobby', () => {
     const match = started('volunteers-dilemma');
-    const done = planDefuse(view(match), 'b', match.round) as MatchState;
+    const done = {
+      ...(planDefuse(view(match), 'b', match.round) as MatchState),
+      hostUserId: 'host-1',
+    };
     const lobby = planReturnToLobby(done, 2_000);
     expect(lobby.phase).toBe('LOBBY');
+    expect(lobby.hostUserId).toBe('host-1');
     expect(lobby.scoresBefore).toEqual({ a: 20, b: 0, c: 20 });
     expect(lobby.ledgerBefore['b']?.volunteers).toBe(1);
   });

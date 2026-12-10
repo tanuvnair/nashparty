@@ -1,5 +1,5 @@
 import { ReceiptTextIcon } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 
 import { Button } from '@/components/ui/button';
 import { shareReceipt } from '@/stage/shareCard';
@@ -13,13 +13,13 @@ export function ShareReceiptButton({ room }: { room: RoomSnapshot }) {
         shareReceipt(room)
           .then((result) => {
             if (result === 'downloaded') {
-              toast.success('Receipt saved');
+              toast.add({ title: 'Receipt saved', type: 'success' });
             }
           })
           .catch((error: unknown) => {
             // Dismissing the native share sheet rejects with AbortError.
             if (!(error instanceof DOMException && error.name === 'AbortError')) {
-              toast.error('Could not share the receipt');
+              toast.add({ title: 'Could not share the receipt', type: 'error' });
             }
           });
       }}

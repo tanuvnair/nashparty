@@ -22,7 +22,7 @@ The site is a static bundle (Vite, `base: './'`) that works on GitHub Pages. Roo
 3. **Verify.** Every peer re-hashes every reveal. A mismatch voids that move and shows a tamper warning.
 4. **Recompute.** Scores are recalculated locally from verified reveals. If the host's published numbers disagree, you are told.
 
-The invite link looks like `#/ABCD~<hostUserId>`. It carries the creator's key so only the creator can run the room (Trystero `roles`). The Volunteer's Dilemma has no hidden information, so it skips commit-reveal.
+The invite link is an 8-digit room code, `#/48291736`. The player who opens the room is the host; every peer drops match updates from anyone else. The Volunteer's Dilemma has no hidden information, so it skips commit-reveal.
 
 ## Stack
 

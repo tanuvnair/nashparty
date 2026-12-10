@@ -169,8 +169,10 @@ export interface LedgerEntry {
 
 export type Ledger = Record<string, LedgerEntry>;
 
-/** Authoritative match state, written only by the verified admin (host). */
+/** Authoritative match state. Peers accept writes only from `hostUserId`. */
 export interface MatchState {
+  /** The player who opened the room. Empty until they claim it. */
+  hostUserId: string;
   /** Monotonic id of the current commit/timer cycle. */
   round: number;
   phase: Phase;
@@ -200,6 +202,7 @@ export interface MatchState {
 }
 
 export const EMPTY_MATCH: MatchState = {
+  hostUserId: '',
   round: 0,
   phase: 'LOBBY',
   game: null,
@@ -241,7 +244,10 @@ export interface Outcome {
 export interface GameMeta {
   id: GameId;
   title: string;
+  /** One line on the picker. Enough to choose, not the whole rule. */
   blurb: string;
+  /** Three beats, shown in order the first time this game starts. */
+  steps: readonly [string, string, string];
   mode: 'commit' | 'timer' | 'pirates' | 'bomb' | 'switch' | 'reactor';
   minPlayers: number;
 }

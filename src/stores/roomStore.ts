@@ -435,6 +435,10 @@ function bind(s: Session): void {
     s.room.onUserLeave(() => onNetworkChange()),
     s.match.onChange(
       (match, context) => {
+        if (match.hostUserId !== '') {
+          s.hostId = match.hostUserId;
+          s.isHost = match.hostUserId === s.self.userId;
+        }
         if (context.userId !== s.self.userId && match.stamp > 0) {
           clockOffset = Date.now() - match.stamp;
         }
@@ -523,6 +527,30 @@ function bind(s: Session): void {
   }, TICK_MS);
 }
 
+/** Publishes this tab as the host when the room has none yet. */
+async function claimHost(s: Session): Promise<void> {
+  const current = s.match.get();
+  if (current.hostUserId !== '') {
+    s.hostId = current.hostUserId;
+    s.isHost = current.hostUserId === s.self.userId;
+    return;
+  }
+  if (!s.isHost) {
+    return;
+  }
+  try {
+    await s.match.set({ ...current, hostUserId: s.self.userId });
+  } catch (error) {
+    const latest = s.match.get();
+    if (latest.hostUserId !== '' && latest.hostUserId !== s.self.userId) {
+      s.hostId = latest.hostUserId;
+      s.isHost = false;
+      return;
+    }
+    throw error instanceof Error ? error : new Error('Could not claim the room.');
+  }
+}
+
 async function connect(roomId: string, create: boolean): Promise<void> {
   lastError = null;
   snapshot = { ...IDLE, status: 'connecting', roomId };
@@ -533,6 +561,7 @@ async function connect(roomId: string, create: boolean): Promise<void> {
     const s = await openSession({ create, roomId });
     session = s;
     bind(s);
+    await claimHost(s);
     emit();
   } catch (error) {
     session = null;
@@ -577,7 +606,7 @@ export async function leaveRoom(): Promise<void> {
   }
 }
 
-/** Creates a room and returns its full id (`ABCD~hostId`). */
+/** Creates a room and returns its 8-digit code. */
 export async function createRoom(): Promise<string> {
   await leaveRoom();
   const code = generateRoomCode();

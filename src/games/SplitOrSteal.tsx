@@ -12,12 +12,12 @@ export function SplitOrSteal({ room }: GameViewProps) {
       'No partner this round. Sit this one out.'
     ) : (
       <>
-        You and <strong>{nameOf(room.players, partnerId)}</strong>, one pile of 40.
+        Against <strong>{nameOf(room.players, partnerId)}</strong>.
       </>
     );
 
   return (
-    <GameFrame room={room}>
+    <GameFrame room={room} hint={null}>
       <CommitGameBody
         room={room}
         picker={

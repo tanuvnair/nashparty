@@ -1,17 +1,12 @@
 import { CopyIcon, Share2Icon } from 'lucide-react';
 import { useEffect } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Kbd } from '@/components/ui/kbd';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -21,6 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { GAME_META } from '@/games/resolvers';
+import { formatRoomCode } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
 import { startGame, type RoomSnapshot } from '@/stores/roomStore';
 import { GAME_IDS, type GameId } from '@/types/game';
@@ -29,15 +25,15 @@ export function inviteUrl(roomId: string): string {
   return `${window.location.origin}${window.location.pathname}#/${roomId}`;
 }
 
-async function copyInvite(roomId: string) {
+export async function copyInvite(roomId: string) {
   await navigator.clipboard.writeText(inviteUrl(roomId));
-  toast.success('Invite link copied');
+  toast.add({ title: 'Invite link copied', type: 'success' });
 }
 
 async function shareInvite(roomId: string, code: string) {
   await navigator.share({
     title: 'nashparty',
-    text: `Join my room ${code} on nashparty`,
+    text: `Join my room ${formatRoomCode(code)} on nashparty`,
     url: inviteUrl(roomId),
   });
 }
@@ -88,24 +84,24 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
       <Card>
         <CardHeader>
           <CardTitle>Room code</CardTitle>
-          <CardDescription>
-            Send the link. Anyone with it can join, and only you can run the games.
-          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-center font-mono text-6xl font-semibold tracking-widest text-glow-gold">
-            {room.code}
+          <div className="text-center font-mono text-5xl font-semibold tracking-widest text-glow-gold sm:text-6xl">
+            {formatRoomCode(room.code)}
           </div>
           <div className="flex gap-2">
             <Button
               className="flex-1"
               variant="secondary"
+              aria-keyshortcuts="C"
+              aria-label="Copy invite link"
               onClick={() => {
                 void copyInvite(room.roomId);
               }}
             >
               <CopyIcon data-icon="inline-start" />
               Copy invite link
+              <Kbd>C</Kbd>
             </Button>
             {canShare && (
               <Button
@@ -149,11 +145,6 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
             <p className="text-sm text-muted-foreground">The host picks. Heckle them.</p>
           )}
         </div>
-        {room.isHost && (
-          <p className="hidden text-sm text-muted-foreground sm:block">
-            Keys 1 through 9 start a game.
-          </p>
-        )}
         <div className="grid animate-rise grid-cols-1 gap-2 sm:grid-cols-2">
           {GAME_IDS.map((id, index) => {
             const meta = GAME_META[id];
@@ -162,9 +153,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
               <>
                 <span className="flex w-full items-baseline justify-between gap-2">
                   <span className="font-semibold">{meta.title}</span>
-                  {room.isHost && (
-                    <span className="font-mono text-xs text-muted-foreground">{index + 1}</span>
-                  )}
+                  {room.isHost && <Kbd>{index + 1}</Kbd>}
                 </span>
                 <span className="text-sm text-muted-foreground">{meta.blurb}</span>
                 {room.isHost && !enough && (
@@ -173,7 +162,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
               </>
             );
             const className =
-              'flex min-h-24 flex-col items-start gap-1 rounded-xl border border-border bg-card px-4 py-3 text-left';
+              'flex h-full min-h-24 flex-col items-start gap-1 rounded-xl border border-border bg-card px-4 py-3 text-left outline-none';
             if (!room.isHost) {
               return (
                 <div key={id} className={className}>
@@ -187,6 +176,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
                 type="button"
                 className={`${className} transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50`}
                 disabled={!enough || !room.hostPresent}
+                aria-keyshortcuts={String(index + 1)}
                 aria-label={`Play ${meta.title}`}
                 onClick={() => {
                   cue('select');

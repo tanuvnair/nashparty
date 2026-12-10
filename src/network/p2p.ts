@@ -8,14 +8,10 @@ import {
   exportUserIdentity,
   importUserIdentity,
   joinRoom,
-  roles,
 } from 'trystero';
 import type {
   MessageAction,
   RoomError,
-  RoomPlugin,
-  RoomWithPlugins,
-  RolesPluginApi,
   SelfInfo,
   SharedState,
   UserIdentity,
@@ -37,49 +33,58 @@ import { EMPTY_MATCH } from '@/types/game';
 
 export const APP_ID = 'nashparty';
 export const MAX_USERS = 12;
+export const ROOM_CODE_LENGTH = 8;
 const IDENTITY_KEY = 'nashparty.identity';
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const ROOM_ID_PATTERN = /^([A-Z]{4})(?:~([A-Za-z0-9]+))?$/;
+const ROOM_CODE_PATTERN = /^\d{8}$/;
 
-type RolesPlugin = RoomPlugin<'roles', RolesPluginApi>;
-type NashRoom = RoomWithPlugins<readonly [RolesPlugin]>;
-
-export interface ParsedRoomId {
-  code: string;
-  hostId: string;
+/** The 8-digit room code, or `null` when the text is something else. */
+export function parseRoomId(roomId: string): string | null {
+  const code = roomId.trim().replace(/\s+/g, '');
+  return ROOM_CODE_PATTERN.test(code) ? code : null;
 }
 
-/** Splits `ABCD~hostUserId`. Returns `null` for anything else. */
-export function parseRoomId(roomId: string): ParsedRoomId | null {
-  const match = ROOM_ID_PATTERN.exec(roomId.trim());
-  const code = match?.[1];
-  const hostId = match?.[2];
-  if (code === undefined || hostId === undefined) {
-    return null;
-  }
-  return { code, hostId };
+/** `48291736` shown as `4829 1736`. */
+export function formatRoomCode(code: string): string {
+  return code.length === ROOM_CODE_LENGTH ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
 }
 
-/** Upper-cases only the 4 letter prefix so the case-sensitive host id survives. */
-function normalizeCode(roomId: string): string {
-  const [code = '', hostId] = roomId.trim().split('~');
-  return hostId === undefined ? code.toUpperCase() : `${code.toUpperCase()}~${hostId}`;
-}
-
-/** Extracts a room id from a pasted invite link or a raw code. */
+/** Extracts an 8-digit room code from a pasted invite link or a raw code. */
 export function extractRoomId(input: string): string | null {
   const trimmed = input.trim();
   const hashIndex = trimmed.indexOf('#/');
   const candidate = hashIndex >= 0 ? trimmed.slice(hashIndex + 2) : trimmed.replace(/^\/+/, '');
-  const normalized = normalizeCode(decodeURIComponent(candidate.split(/[?\s]/)[0] ?? ''));
-  return parseRoomId(normalized) === null ? null : normalized;
+  const decoded = decodeURIComponent(candidate.split(/[?#]/)[0] ?? '');
+  return parseRoomId(decoded);
 }
 
-/** Four random letters without look-alikes. */
+/** Eight random digits. Rejection sampling keeps each digit equally likely. */
 export function generateRoomCode(): string {
-  const bytes = new Uint8Array(4);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  const digits: string[] = [];
+  while (digits.length < ROOM_CODE_LENGTH) {
+    const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+    crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte >= 250) {
+        continue;
+      }
+      digits.push(String(byte % 10));
+      if (digits.length === ROOM_CODE_LENGTH) {
+        break;
+      }
+    }
+  }
+  return digits.join('');
+}
+
+/** Peers drop a match write unless it comes from the room's host. */
+function hostWritesMatch(
+  next: MatchState,
+  context: { prev: MatchState; userId: string },
+): boolean {
+  if (next.hostUserId === '' || next.hostUserId !== context.userId) {
+    return false;
+  }
+  return context.prev.hostUserId === '' || context.prev.hostUserId === next.hostUserId;
 }
 
 let identityPromise: Promise<UserIdentity> | null = null;
@@ -109,7 +114,7 @@ function loadIdentity(): Promise<UserIdentity> {
 }
 
 export interface Session {
-  room: NashRoom;
+  room: ReturnType<typeof joinRoom>;
   self: SelfInfo;
   code: string;
   roomId: string;
@@ -129,15 +134,18 @@ export interface Session {
 }
 
 export interface OpenOptions {
-  /** `true` creates a fresh room and becomes its verified admin. */
+  /** `true` when this tab is opening the room and should claim host. */
   create: boolean;
-  /** 4 letter code when creating, full `ABCD~hostId` when joining. */
+  /** Eight-digit room code. */
   roomId: string;
 }
 
 /** Joins (or creates) a room and binds the typed channels. */
 export async function openSession(options: OpenOptions): Promise<Session> {
-  const code = options.roomId.slice(0, 4).toUpperCase();
+  const code = parseRoomId(options.roomId);
+  if (code === null) {
+    throw new Error('This room code is not valid.');
+  }
   const identity = await loadIdentity();
   const room = joinRoom(
     {
@@ -145,21 +153,19 @@ export async function openSession(options: OpenOptions): Promise<Session> {
       password: code,
       identity,
       maxUsers: MAX_USERS,
-      use: [roles({ selfAsAdmin: options.create })] as const,
     },
-    options.roomId,
-  ) as NashRoom;
+    code,
+  );
 
   const self = await room.getSelf();
-  const parsed = parseRoomId(self.roomId);
-  if (parsed === null) {
+  if (parseRoomId(self.roomId) === null) {
     await room.leave();
-    throw new Error('This room link is not valid.');
+    throw new Error('This room code is not valid.');
   }
 
   const match = room.makeState<MatchState>('match', EMPTY_MATCH, {
-    roles: ['admin'],
     maxBytes: 65_536,
+    validate: hostWritesMatch,
   });
   const profile = room.makeUserState<Profile | null>('profile', null);
   const commit = room.makeUserState<CommitPayload | null>('commit', null);
@@ -173,10 +179,10 @@ export async function openSession(options: OpenOptions): Promise<Session> {
   return {
     room,
     self,
-    code: parsed.code,
-    roomId: self.roomId,
-    hostId: parsed.hostId,
-    isHost: self.isAdmin,
+    code,
+    roomId: code,
+    hostId: options.create ? self.userId : '',
+    isHost: options.create,
     match: match as SharedState<MatchState>,
     profile,
     commit,

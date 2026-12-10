@@ -7,6 +7,7 @@ import { ShareReceiptButton } from '@/components/ShareReceiptButton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import {
   Card,
   CardContent,
@@ -24,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { GAME_META } from '@/games/resolvers';
+import { useKey } from '@/hooks/useKey';
 import { nameOf, signed } from '@/lib/format';
 import { rematch, returnToLobby, type RoomSnapshot } from '@/stores/roomStore';
 import type { Move } from '@/types/game';
@@ -49,6 +51,9 @@ function describeMove(move: Move | null | undefined): string {
 /** Round breakdown plus the cumulative leaderboard. */
 export function Scoreboard({ room }: { room: RoomSnapshot }) {
   const { match, results } = room;
+  const showing = results !== null && match.game !== null && room.isHost;
+  useKey('r', rematch, showing);
+  useKey('Escape', returnToLobby, showing);
   if (results === null || match.game === null) {
     return null;
   }
@@ -145,16 +150,19 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
         {room.isHost ? (
           <>
             <Button
+              aria-keyshortcuts="R"
               onClick={() => {
                 rematch();
               }}
             >
               <RotateCcwIcon data-icon="inline-start" />
               Play again
+              <Kbd>R</Kbd>
             </Button>
-            <Button variant="secondary" onClick={returnToLobby}>
+            <Button aria-keyshortcuts="Escape" variant="secondary" onClick={returnToLobby}>
               <DoorOpenIcon data-icon="inline-start" />
               Back to lobby
+              <Kbd>Esc</Kbd>
             </Button>
           </>
         ) : (

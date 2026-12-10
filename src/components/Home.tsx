@@ -3,13 +3,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Kbd } from '@/components/ui/kbd';
 import {
   Field,
   FieldDescription,
@@ -67,8 +62,8 @@ export function Home() {
       return;
     }
     const roomId = extractRoomId(invite);
-    if (roomId === null || !roomId.includes('~')) {
-      setInviteError('Paste the full invite link from your host.');
+    if (roomId === null) {
+      setInviteError('Type the 8-digit room code, or paste the invite link.');
       return;
     }
     setInviteError(null);
@@ -89,74 +84,77 @@ export function Home() {
       <Card>
         <CardHeader>
           <CardTitle>Start or join a room</CardTitle>
-          <CardDescription>
-            Games run peer to peer in your browsers. Moves stay hidden behind a cryptographic
-            commitment until everyone has locked in.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <Field data-invalid={nameError !== null}>
-              <FieldLabel htmlFor="name">Your name</FieldLabel>
-              <Input
-                id="name"
-                value={name}
-                maxLength={16}
-                autoComplete="nickname"
-                placeholder="Ada"
-                aria-invalid={nameError !== null}
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
-              />
-              {nameError !== null && <FieldError>{nameError}</FieldError>}
-            </Field>
-
-            <Button
-              size="lg"
-              disabled={busy}
-              onClick={() => {
+            <form
+              className="flex flex-col gap-5"
+              onSubmit={(event) => {
+                event.preventDefault();
                 void handleCreate();
               }}
             >
-              {busy ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
-              Create a room
-            </Button>
+              <Field data-invalid={nameError !== null}>
+                <FieldLabel htmlFor="name">Your name</FieldLabel>
+                <Input
+                  id="name"
+                  value={name}
+                  maxLength={16}
+                  autoComplete="nickname"
+                  placeholder="Ada"
+                  aria-invalid={nameError !== null}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                  }}
+                />
+                {nameError !== null && <FieldError>{nameError}</FieldError>}
+              </Field>
+              <Button type="submit" size="lg" aria-keyshortcuts="Enter" disabled={busy}>
+                {busy ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
+                Create a room
+                <Kbd>Enter</Kbd>
+              </Button>
+            </form>
 
             <FieldSeparator>or join one</FieldSeparator>
 
-            <Field data-invalid={inviteError !== null}>
-              <FieldLabel htmlFor="invite">Invite link</FieldLabel>
+            <form
+              className="flex flex-col gap-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleJoin();
+              }}
+            >
+              <Field data-invalid={inviteError !== null}>
+              <FieldLabel htmlFor="invite">Room code</FieldLabel>
               <Input
                 id="invite"
                 value={invite}
-                inputMode="url"
+                inputMode="text"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder="https://nashparty.vunat.in/#/ABCD~..."
+                placeholder="48291736"
                 aria-invalid={inviteError !== null}
                 onChange={(event) => {
                   setInvite(event.target.value);
                 }}
               />
-              <FieldDescription>
-                Rooms are 4 letters, but the link also carries the host&apos;s key so nobody can
-                impersonate them.
-              </FieldDescription>
-              {inviteError !== null && <FieldError>{inviteError}</FieldError>}
-            </Field>
-            <Button
-              variant="secondary"
-              size="lg"
-              disabled={invite.trim() === ''}
-              onClick={() => {
-                void handleJoin();
-              }}
-            >
-              Join room
-              <ArrowRightIcon data-icon="inline-end" />
-            </Button>
+              <FieldDescription>Eight digits. Type the code, or paste the invite link.</FieldDescription>
+                {inviteError !== null && <FieldError>{inviteError}</FieldError>}
+              </Field>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="lg"
+                aria-keyshortcuts="Enter"
+                disabled={invite.trim() === ''}
+              >
+                Join room
+                <Kbd>Enter</Kbd>
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </form>
           </FieldGroup>
         </CardContent>
       </Card>

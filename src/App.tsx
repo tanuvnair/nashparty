@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router';
 
 import { Home } from '@/components/Home';
 import { RoomPage } from '@/components/Room';
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 // The 3D stage is code-split so the HUD paints immediately.
@@ -22,7 +22,7 @@ export function App() {
           <Route path="/:roomId" element={<RoomPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <Toaster theme="dark" position="top-center" />
+        <Toaster />
       </TooltipProvider>
     </HashRouter>
   );

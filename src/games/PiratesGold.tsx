@@ -8,7 +8,9 @@ import { PirateHistory } from '@/components/game/PirateHistory';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import { Slider } from '@/components/ui/slider';
+import { useKey } from '@/hooks/useKey';
 import { defaultProposal, PIRATE_COINS } from '@/games/resolvers/piratesGold';
 import { nameOf } from '@/lib/format';
 import { cue } from '@/stage/feedback';
@@ -58,6 +60,8 @@ function Draft({ room, pirates }: { room: RoomSnapshot; pirates: PirateState }) 
     submitProposal({ ...offers, [captain]: mine });
   }
 
+  useKey('Enter', send);
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
@@ -87,9 +91,10 @@ function Draft({ room, pirates }: { room: RoomSnapshot; pirates: PirateState }) 
         <span>You keep</span>
         <span className="font-mono text-xl font-semibold tabular-nums text-glow-gold">{mine}</span>
       </div>
-      <Button size="lg" onClick={send}>
+      <Button aria-keyshortcuts="Enter" size="lg" onClick={send}>
         <ScrollTextIcon data-icon="inline-start" />
         Put it to a vote
+        <Kbd>Enter</Kbd>
       </Button>
     </div>
   );
@@ -145,7 +150,6 @@ export function PiratesGold({ room }: GameViewProps) {
             {alive ? (
               <ChoicePicker
                 room={room}
-                prompt="Take the deal, or send the captain off the ship."
                 options={[
                   { value: 'YES', label: 'Take it', variant: 'gold' },
                   { value: 'NO', label: 'Walk them', variant: 'crimson' },
@@ -163,7 +167,7 @@ export function PiratesGold({ room }: GameViewProps) {
   }
 
   return (
-    <GameFrame room={room}>
+    <GameFrame room={room} hint={null}>
       {body}
       <PirateHistory history={pirates.history} players={room.players} />
     </GameFrame>

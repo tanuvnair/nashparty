@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
 import { judgeWord } from '@/games/resolvers/categories';
 import { bombHeat } from '@/games/resolvers/passTheBomb';
 import { nameOf } from '@/lib/format';
@@ -68,6 +69,7 @@ export function PassTheBomb({ room }: GameViewProps) {
                 spellCheck={false}
                 enterKeyHint="send"
                 aria-label="Your word"
+                aria-describedby={reason !== null ? 'bomb-reason' : undefined}
                 placeholder="Type it and pass"
                 aria-invalid={reason !== null}
                 onChange={(event) => {
@@ -77,12 +79,19 @@ export function PassTheBomb({ room }: GameViewProps) {
                 }}
               />
               {reason !== null && (
-                <p role="alert" className="text-sm text-crimson-soft">
+                <p id="bomb-reason" role="alert" className="text-sm text-crimson-soft">
                   {reason}
                 </p>
               )}
-              <Button type="submit" size="lg" className="h-12" disabled={word.trim() === ''}>
+              <Button
+                type="submit"
+                size="lg"
+                className="h-12"
+                aria-keyshortcuts="Enter"
+                disabled={word.trim() === ''}
+              >
                 Pass
+                <Kbd>Enter</Kbd>
               </Button>
             </form>
           ) : (

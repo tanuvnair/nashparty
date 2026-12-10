@@ -1,22 +1,22 @@
 import { CopyIcon, LogOutIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { toast } from 'sonner';
-
 import type { GameViewProps } from '@/components/game/GameFrame';
-import { Lobby, inviteUrl } from '@/components/Lobby';
+import { copyInvite, Lobby } from '@/components/Lobby';
 import { NameGate } from '@/components/NameGate';
 import { Scoreboard } from '@/components/Scoreboard';
 import { SoundToggle } from '@/components/SoundToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Kbd } from '@/components/ui/kbd';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { GAME_META } from '@/games/resolvers';
-import { parseRoomId } from '@/network/p2p';
+import { formatRoomCode, parseRoomId } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
 import { setDraft, setSelection } from '@/stage/hints';
+import { useKey } from '@/hooks/useKey';
 import { ensureRoom, getSavedName, leaveRoom, useRoom, type RoomSnapshot } from '@/stores/roomStore';
 import type { GameId } from '@/types/game';
 
@@ -94,8 +94,6 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
   }
 
   const GameView = GAME_VIEWS[match.game];
-  const spectating = !match.roster.includes(room.selfId);
-
   const announcement =
     match.phase === 'RESULTS' && room.results !== null
       ? `Results. ${room.results.outcome.headline}`
@@ -106,12 +104,6 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {spectating && (
-        <Alert>
-          <AlertTitle>Spectating</AlertTitle>
-          <AlertDescription>You joined mid-game. You'll be dealt in next round.</AlertDescription>
-        </Alert>
-      )}
       <Suspense fallback={<Skeleton className="h-64 w-full" />}>
         {match.phase === 'RESULTS' ? (
           <Scoreboard room={room} />
@@ -126,6 +118,14 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
 function RoomShell() {
   const room = useRoom();
   const navigate = useNavigate();
+  const ready = room.status === 'ready';
+  useKey(
+    'c',
+    () => {
+      void copyInvite(room.roomId);
+    },
+    ready,
+  );
 
   useEffect(() => {
     document.title = room.code === '' ? 'nashparty' : `Room ${room.code} - nashparty`;
@@ -166,39 +166,56 @@ function RoomShell() {
     );
   }
 
+  const inLobby = room.match.phase === 'LOBBY' || room.match.game === null;
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-4 pb-10 md:max-w-xl">
       <header className="flex items-center gap-2">
         <h1 className="sr-only">Room {room.code}</h1>
-        <Badge variant="gold">
-          <span className="font-mono tracking-widest">{room.code}</span>
-        </Badge>
-        <span className="flex-1 text-sm text-muted-foreground">
-          {room.players.length} {room.players.length === 1 ? 'player' : 'players'}
-        </span>
-        <SoundToggle />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Copy invite link"
-          onClick={() => {
-            void navigator.clipboard.writeText(inviteUrl(room.roomId)).then(() => {
-              toast.success('Invite link copied');
-            });
-          }}
-        >
-          <CopyIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Leave room"
-          onClick={() => {
-            void leaveRoom().then(() => navigate('/'));
-          }}
-        >
-          <LogOutIcon />
-        </Button>
+        {!inLobby && (
+          <Badge variant="gold">
+            <span className="font-mono tabular-nums tracking-wide">{formatRoomCode(room.code)}</span>
+          </Badge>
+        )}
+        {!inLobby && (
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            {room.players.length} {room.players.length === 1 ? 'player' : 'players'}
+          </span>
+        )}
+        <div className={`flex items-center gap-2 ${inLobby ? 'ml-auto' : ''}`}>
+          <SoundToggle />
+          {!inLobby && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-keyshortcuts="C"
+                  aria-label="Copy invite link"
+                  onClick={() => {
+                    void copyInvite(room.roomId);
+                  }}
+                >
+                  <CopyIcon />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Copy invite link
+                <Kbd>C</Kbd>
+              </TooltipContent>
+            </Tooltip>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Leave room"
+            onClick={() => {
+              void leaveRoom().then(() => navigate('/'));
+            }}
+          >
+            <LogOutIcon />
+          </Button>
+        </div>
       </header>
 
       {room.error !== null && (
@@ -223,7 +240,6 @@ function RoomShell() {
 /** `#/:roomId`. Joins the room once the visitor has a name. */
 export function RoomPage() {
   const { roomId = '' } = useParams();
-  const navigate = useNavigate();
   const parsed = parseRoomId(roomId);
   const [named, setNamed] = useState(() => getSavedName() !== '');
 
@@ -234,29 +250,7 @@ export function RoomPage() {
   }, [roomId, parsed, named]);
 
   if (parsed === null) {
-    const codeOnly = /^[A-Za-z]{4}$/.test(roomId);
-    if (!codeOnly) {
-      return <Navigate to="/" replace />;
-    }
-    return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4">
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>That link is missing the host key</EmptyTitle>
-            <EmptyDescription>
-              The 4 letters alone cannot prove who the host is. Ask for the full invite link.
-            </EmptyDescription>
-          </EmptyHeader>
-          <Button
-            onClick={() => {
-              void navigate('/');
-            }}
-          >
-            Back home
-          </Button>
-        </Empty>
-      </main>
-    );
+    return <Navigate to="/" replace />;
   }
 
   if (!named) {

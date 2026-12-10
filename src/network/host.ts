@@ -167,6 +167,7 @@ export function planReturnToLobby(match: MatchState, now: number): MatchState {
   const folded = foldResults(match);
   return {
     ...EMPTY_MATCH,
+    hostUserId: folded.hostUserId,
     round: folded.round,
     scoresBefore: folded.scoresBefore,
     ledgerBefore: folded.ledgerBefore,

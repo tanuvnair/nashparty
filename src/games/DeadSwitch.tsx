@@ -3,7 +3,9 @@ import { cn } from 'cn';
 
 import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import { SWITCH_COST, switchMultiplier, switchPoints } from '@/games/resolvers/deadSwitch';
+import { shortcutBlocked } from '@/hooks/useKey';
 import { useHostNow } from '@/hooks/useCountdown';
 import { nameOf } from '@/lib/format';
 import { cue } from '@/stage/feedback';
@@ -15,18 +17,6 @@ const TRICKS: { trick: JabTrick; label: string; key: string }[] = [
   { trick: 'flip', label: 'Flip them', key: '2' },
   { trick: 'fakeout', label: 'Fake cash-out', key: '3' },
 ];
-
-function blockedTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return (
-    target.isContentEditable ||
-    target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    document.querySelector('[role="dialog"]') !== null
-  );
-}
 
 export function DeadSwitch({ room }: GameViewProps) {
   const live = room.match.live?.kind === 'switch' ? room.match.live : null;
@@ -68,7 +58,7 @@ export function DeadSwitch({ room }: GameViewProps) {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (blockedTarget(event.target) || !seated) {
+      if (shortcutBlocked(event) || !seated) {
         return;
       }
       if (event.code === 'Space') {
@@ -165,10 +155,11 @@ export function DeadSwitch({ room }: GameViewProps) {
               type="button"
               disabled={!seated}
               aria-pressed={holding}
+              aria-keyshortcuts="Space"
               className={cn(
-                'h-32 w-full rounded-xl border border-border text-lg font-semibold',
+                'flex h-32 w-full items-center justify-center gap-2 rounded-xl border border-border text-lg font-semibold',
                 holding ? 'bg-crimson text-crimson-foreground' : 'bg-card',
-                'touch-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
+                'touch-none select-none outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
               )}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
@@ -188,6 +179,7 @@ export function DeadSwitch({ room }: GameViewProps) {
               }}
             >
               {holding ? 'Release to bank' : 'Hold to charge'}
+              <Kbd>Space</Kbd>
             </button>
             <p className="text-sm text-muted-foreground">
               {selected === null
@@ -199,7 +191,6 @@ export function DeadSwitch({ room }: GameViewProps) {
                 <Button
                   key={id}
                   type="button"
-                  size="sm"
                   variant={selected === id ? 'default' : 'secondary'}
                   aria-pressed={selected === id}
                   onClick={() => {
@@ -210,13 +201,15 @@ export function DeadSwitch({ room }: GameViewProps) {
                 </Button>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
               {TRICKS.map((item) => (
                 <Button
                   key={item.trick}
                   type="button"
                   variant="outline"
-                  className="h-14 whitespace-normal"
+                  size="lg"
+                  aria-keyshortcuts={item.key}
+                  className="whitespace-normal"
                   disabled={!seated || selected === null || banked < SWITCH_COST}
                   onClick={() => {
                     if (selected === null) {
@@ -226,9 +219,9 @@ export function DeadSwitch({ room }: GameViewProps) {
                     jabPlayer(selected, item.trick);
                   }}
                 >
-                  <span className="flex flex-col items-center leading-tight">
+                  <span className="flex flex-wrap items-center justify-center gap-2">
                     <span>{item.label}</span>
-                    <span className="text-xs font-normal text-muted-foreground">{item.key}</span>
+                    <Kbd>{item.key}</Kbd>
                   </span>
                 </Button>
               ))}

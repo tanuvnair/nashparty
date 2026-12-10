@@ -1,5 +1,6 @@
 /** Renders the shareable "betrayal receipt" PNG on an offscreen canvas. */
 
+import { formatRoomCode } from '@/network/p2p';
 import type { RoomSnapshot } from '@/stores/roomStore';
 
 import { COLORS } from './palette';
@@ -78,7 +79,7 @@ export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
 
   ctx.fillStyle = `${css(COLORS.ivory)}99`;
   ctx.font = `500 34px ${mono}`;
-  ctx.fillText(`Room #${stats.code}`, 110, 310);
+  ctx.fillText(`Room #${formatRoomCode(stats.code)}`, 110, 310);
 
   ctx.setLineDash([12, 12]);
   ctx.beginPath();
@@ -149,7 +150,7 @@ export async function shareReceipt(room: RoomSnapshot): Promise<'shared' | 'down
     await navigator.share({
       files: [file],
       title: 'nashparty betrayal receipt',
-      text: `Room #${room.code} on nashparty`,
+      text: `Room #${formatRoomCode(room.code)} on nashparty`,
     });
     return 'shared';
   }
