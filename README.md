@@ -1,2 +1,55 @@
 # nash.party
-Peer-to-peer game theory party games to ruin friendships; zero servers, 100% browser-based.
+
+Peer-to-peer game theory party games to ruin friendships. Zero servers, zero sign-ups, 100% browser-based.
+
+The site is a static bundle (Vite, `base: './'`) that works on GitHub Pages. Rooms are formed directly between browsers with [Trystero](https://github.com/dmotz/trystero) over public Nostr relays.
+
+## Games
+
+| Game | Idea |
+| --- | --- |
+| Red or Blue | Stag hunt. Red is safe, Blue only pays if half the room joins. |
+| Two Thirds of the Average | Level-k reasoning. Closest to two thirds of the average wins. |
+| The Pirate's Gold | Backward induction. The captain proposes a split, everyone votes. |
+| Split or Steal | Prisoner's dilemma over a 40 point pot. |
+| The Diner's Dilemma | Tragedy of the commons. Steak is tasty, the bill is shared. |
+| The Volunteer's Dilemma | A 15 second bomb. Someone has to defuse it. |
+
+## How cheating is prevented
+
+1. **Commit.** Each device publishes `SHA-256(move : salt : round : userId)`. Nothing else leaves the device.
+2. **Reveal.** Once every commitment is visible, each device publishes its move and salt.
+3. **Verify.** Every peer re-hashes every reveal. A mismatch voids that move and shows a tamper warning.
+4. **Recompute.** Scores are recalculated locally from verified reveals. If the host's published numbers disagree, you are told.
+
+The invite link looks like `#/ABCD~<hostUserId>`. It carries the creator's key so only the creator can run the room (Trystero `roles`). The Volunteer's Dilemma has no hidden information, so it skips commit-reveal.
+
+## Stack
+
+- React 19, Vite 8, Tailwind v4, shadcn/ui (`nova` preset)
+- React Router v8 in declarative mode (`HashRouter`)
+- One persistent vanilla Three.js stage (`WebGPURenderer` with a WebGL2 fallback), procedural geometry only
+- `motion` springs for the HUD, a procedural Web Audio synth, haptics through `navigator.vibrate`
+- `@shadcn/lint` with every rule set to `error`
+
+## Develop
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm run lint     # must be clean
+npm test         # Vitest: crypto, host planner, and all six resolvers
+npm run build    # type-check and production bundle in dist/
+```
+
+Open the invite link in a second browser tab to play against yourself. Each tab keeps its own identity.
+
+## Deploy
+
+Push to `main`. `.github/workflows/deploy.yml` lints, tests, builds, and publishes `dist/` to GitHub Pages. In the repository settings, set Pages to deploy from GitHub Actions.
+
+## Notes
+
+- Public Nostr relays carry only encrypted WebRTC signaling. Gameplay runs peer to peer.
+- `prefers-reduced-motion` disables camera drift, shake, and spring motion. The sound toggle is in the room header.
+- Bloom is only enabled on fine pointers without data saver. The stage lowers its resolution, then drops bloom, if the frame rate sags.
