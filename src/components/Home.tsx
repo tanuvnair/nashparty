@@ -79,7 +79,7 @@ export function Home() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-8 px-4 py-10">
       <header className="flex animate-rise flex-col gap-3 text-center">
         <h1 className="text-6xl font-semibold tracking-tight text-glow-gold">
-          nash<span className="text-gold">.</span>party
+          nash<span className="text-gold">party</span>
         </h1>
         <p className="text-balance text-muted-foreground">
           Ruin friendships with math. No servers, no accounts. Everyone joins from their phone.

@@ -1,4 +1,4 @@
-# nash.party agent notes
+# nashparty agent notes
 
 Static React + Vite site (GitHub Pages, `base: './'`). No backend, accounts, or API keys.
 

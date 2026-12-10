@@ -116,9 +116,9 @@ function RoomShell() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = room.code === '' ? 'nash.party' : `Room ${room.code} - nash.party`;
+    document.title = room.code === '' ? 'nashparty' : `Room ${room.code} - nashparty`;
     return () => {
-      document.title = 'nash.party';
+      document.title = 'nashparty';
     };
   }, [room.code]);
 

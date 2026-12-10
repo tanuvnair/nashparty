@@ -37,8 +37,8 @@ async function copyInvite(roomId: string) {
 
 async function shareInvite(roomId: string, code: string) {
   await navigator.share({
-    title: 'nash.party',
-    text: `Join my room ${code} on nash.party`,
+    title: 'nashparty',
+    text: `Join my room ${code} on nashparty`,
     url: inviteUrl(roomId),
   });
 }

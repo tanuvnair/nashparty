@@ -32,9 +32,9 @@ import type {
 } from '@/types/game';
 import { EMPTY_MATCH } from '@/types/game';
 
-export const APP_ID = 'nash.party';
+export const APP_ID = 'nashparty';
 export const MAX_USERS = 12;
-const IDENTITY_KEY = 'nash.party.identity';
+const IDENTITY_KEY = 'nashparty.identity';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ROOM_ID_PATTERN = /^([A-Z]{4})(?:~([A-Za-z0-9]+))?$/;
 

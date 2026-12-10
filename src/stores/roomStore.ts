@@ -88,7 +88,7 @@ interface Secret {
   salt: string;
 }
 
-const NAME_KEY = 'nash.party.name';
+const NAME_KEY = 'nashparty.name';
 const TICK_MS = 400;
 const HUE_COUNT = 12;
 
@@ -142,7 +142,7 @@ function hueFor(userId: string): number {
 }
 
 function secretKey(roomId: string): string {
-  return `nash.party.secret.${roomId}`;
+  return `nashparty.secret.${roomId}`;
 }
 
 function persistSecret(roomId: string): void {

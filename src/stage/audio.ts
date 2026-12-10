@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-const MUTE_KEY = 'nash.party.muted';
+const MUTE_KEY = 'nashparty.muted';
 
 let context: AudioContext | null = null;
 let muted = localStorage.getItem(MUTE_KEY) === '1';

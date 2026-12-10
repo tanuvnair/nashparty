@@ -1,4 +1,4 @@
-# nash.party
+# nashparty
 
 Peer-to-peer game theory party games to ruin friendships. Zero servers, zero sign-ups, 100% browser-based.
 

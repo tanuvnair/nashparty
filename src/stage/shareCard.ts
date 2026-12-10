@@ -128,7 +128,7 @@ export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
   ctx.textAlign = 'center';
   ctx.fillStyle = `${css(COLORS.ivory)}66`;
   ctx.font = `500 28px ${mono}`;
-  ctx.fillText('peer to peer. zero servers. ruin friendships at nash.party', WIDTH / 2, HEIGHT - 90);
+  ctx.fillText('peer to peer. zero servers. ruin friendships at nashparty', WIDTH / 2, HEIGHT - 90);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -144,12 +144,12 @@ export async function renderReceipt(room: RoomSnapshot): Promise<Blob> {
 /** Shares the receipt with the native sheet, or downloads it. */
 export async function shareReceipt(room: RoomSnapshot): Promise<'shared' | 'downloaded'> {
   const blob = await renderReceipt(room);
-  const file = new File([blob], `nash-party-${room.code}.png`, { type: 'image/png' });
+  const file = new File([blob], `nashparty-${room.code}.png`, { type: 'image/png' });
   if ('canShare' in navigator && navigator.canShare({ files: [file] })) {
     await navigator.share({
       files: [file],
-      title: 'nash.party betrayal receipt',
-      text: `Room #${room.code} on nash.party`,
+      title: 'nashparty betrayal receipt',
+      text: `Room #${room.code} on nashparty`,
     });
     return 'shared';
   }
