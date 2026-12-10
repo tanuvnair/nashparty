@@ -5,7 +5,7 @@
   "description": "Peer-to-peer game theory party games to ruin friendships. Zero servers, 100% browser-based.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
