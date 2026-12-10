@@ -13,17 +13,17 @@ const toggleVariants = cva(
         default: "bg-transparent",
         outline: "border border-input bg-transparent hover:bg-muted",
         crimson:
-          "border border-crimson/40 bg-crimson/10 text-crimson hover:bg-crimson/20 hover:text-crimson aria-pressed:bg-crimson aria-pressed:text-crimson-foreground data-[state=on]:bg-crimson data-[state=on]:text-crimson-foreground data-[state=on]:shadow-glow-crimson",
+          "border border-crimson/40 bg-crimson/10 text-crimson-soft hover:bg-crimson/20 hover:text-crimson-soft aria-pressed:bg-crimson aria-pressed:text-crimson-foreground data-[state=on]:bg-crimson data-[state=on]:text-crimson-foreground data-[state=on]:shadow-glow-crimson",
         cobalt:
-          "border border-cobalt/40 bg-cobalt/10 text-cobalt hover:bg-cobalt/20 hover:text-cobalt aria-pressed:bg-cobalt aria-pressed:text-cobalt-foreground data-[state=on]:bg-cobalt data-[state=on]:text-cobalt-foreground data-[state=on]:shadow-glow-cobalt",
+          "border border-cobalt/40 bg-cobalt/10 text-cobalt-soft hover:bg-cobalt/20 hover:text-cobalt-soft aria-pressed:bg-cobalt aria-pressed:text-cobalt-foreground data-[state=on]:bg-cobalt data-[state=on]:text-cobalt-foreground data-[state=on]:shadow-glow-cobalt",
         gold:
-          "border border-gold/40 bg-gold/10 text-gold hover:bg-gold/20 hover:text-gold aria-pressed:bg-gold aria-pressed:text-gold-foreground data-[state=on]:bg-gold data-[state=on]:text-gold-foreground data-[state=on]:shadow-glow-gold",
+          "border border-gold/40 bg-gold/10 text-gold-soft hover:bg-gold/20 hover:text-gold-soft aria-pressed:bg-gold aria-pressed:text-gold-foreground data-[state=on]:bg-gold data-[state=on]:text-gold-foreground data-[state=on]:shadow-glow-gold",
       },
       size: {
         default:
-          "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+          "h-10 min-w-10 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        sm: "h-9 min-w-9 rounded-[min(var(--radius-md),12px)] px-3 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-12 min-w-12 px-4 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         xl: "h-20 min-w-32 flex-1 px-6 text-xl font-semibold tracking-wide",
       },
     },

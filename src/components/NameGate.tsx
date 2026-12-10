@@ -32,6 +32,7 @@ export function NameGate({ onDone }: NameGateProps) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
+      <h1 className="sr-only">nash.party invitation</h1>
       <Card>
         <CardHeader>
           <CardTitle>You were invited</CardTitle>

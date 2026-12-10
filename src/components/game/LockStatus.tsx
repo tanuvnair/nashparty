@@ -52,8 +52,11 @@ export function LockStatus({ room }: { room: RoomSnapshot }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <Progress value={(done / total) * 100} />
-        <span className="font-mono text-sm tabular-nums text-muted-foreground">
+        <Progress aria-label="Players locked in" value={(done / total) * 100} />
+        <span
+          role="status"
+          className="font-mono text-sm tabular-nums text-muted-foreground"
+        >
           {done}/{rows.length}
         </span>
       </div>

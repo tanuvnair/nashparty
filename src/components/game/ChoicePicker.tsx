@@ -73,7 +73,7 @@ export function ChoicePicker({ room, options, prompt }: ChoicePickerProps) {
             <span className="flex flex-col items-center gap-0.5">
               <span>{option.label}</span>
               {option.caption !== undefined && (
-                <span className="text-xs font-normal opacity-80">{option.caption}</span>
+                <span className="text-xs font-normal">{option.caption}</span>
               )}
             </span>
           </ToggleGroupItem>

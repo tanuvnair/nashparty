@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { GAME_META } from '@/games/resolvers';
 import { parseRoomId } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
 import { setDraft, setSelection } from '@/stage/hints';
@@ -83,8 +84,16 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
   const GameView = GAME_VIEWS[match.game];
   const spectating = !match.roster.includes(room.selfId);
 
+  const announcement =
+    match.phase === 'RESULTS' && room.results !== null
+      ? `Results. ${room.results.outcome.headline}`
+      : `${GAME_META[match.game].title}. Phase: ${match.phase.toLowerCase()}.`;
+
   return (
     <div className="flex flex-col gap-4">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {spectating && (
         <Alert>
           <AlertTitle>Spectating</AlertTitle>
@@ -106,9 +115,17 @@ function RoomShell() {
   const room = useRoom();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    document.title = room.code === '' ? 'nash.party' : `Room ${room.code} - nash.party`;
+    return () => {
+      document.title = 'nash.party';
+    };
+  }, [room.code]);
+
   if (room.status === 'error') {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4">
+        <h1 className="sr-only">Room unavailable</h1>
         <Alert variant="destructive">
           <AlertTitle>Could not join the room</AlertTitle>
           <AlertDescription>{room.error}</AlertDescription>
@@ -127,7 +144,8 @@ function RoomShell() {
   if (room.status !== 'ready') {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4">
-        <p className="animate-pulse-soft text-center text-sm text-muted-foreground">
+        <h1 className="sr-only">Joining room</h1>
+        <p role="status" className="animate-pulse-soft text-center text-sm text-muted-foreground">
           Finding your friends through public relays...
         </p>
         <Skeleton className="h-24 w-full" />
@@ -139,6 +157,7 @@ function RoomShell() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-4 pb-10">
       <header className="flex items-center gap-2">
+        <h1 className="sr-only">Room {room.code}</h1>
         <Badge variant="gold">
           <span className="font-mono tracking-widest">{room.code}</span>
         </Badge>

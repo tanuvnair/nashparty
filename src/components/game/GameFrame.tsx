@@ -1,5 +1,16 @@
 import type { ReactNode } from 'react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -7,6 +18,7 @@ import {
   CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -48,18 +60,42 @@ export function GameFrame({ room, hint, children }: GameFrameProps) {
         <CardTitle>{meta.title}</CardTitle>
         <CardDescription>{hint ?? meta.blurb}</CardDescription>
         <CardAction>
-          <Badge variant="gold">{PHASE_LABEL[match.phase]}</Badge>
-          {remaining !== null && (
-            <span className="font-mono text-lg tabular-nums">{formatSeconds(remaining)}s</span>
-          )}
-          {room.isHost && match.phase !== 'RESULTS' && (
-            <Button variant="ghost" size="xs" onClick={returnToLobby}>
-              End game
-            </Button>
-          )}
+          <div className="flex flex-col items-end gap-1">
+            <Badge variant="gold">{PHASE_LABEL[match.phase]}</Badge>
+            {remaining !== null && (
+              <span role="timer" className="font-mono text-lg tabular-nums">
+                {formatSeconds(remaining)}s
+              </span>
+            )}
+          </div>
         </CardAction>
       </CardHeader>
       <CardContent>{children}</CardContent>
+      {room.isHost && match.phase !== 'RESULTS' && (
+        <CardFooter className="justify-end">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm">
+                End game
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent size="sm">
+              <AlertDialogHeader>
+                <AlertDialogTitle>End this game?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Everyone returns to the lobby and this round is discarded.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep playing</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={returnToLobby}>
+                  End game
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardFooter>
+      )}
     </Card>
   );
 }

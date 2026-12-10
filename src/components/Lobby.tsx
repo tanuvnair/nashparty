@@ -139,6 +139,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
                   {room.isHost && (
                     <Button
                       disabled={!enough || !room.hostPresent}
+                      aria-label={`Play ${meta.title}`}
                       onClick={() => {
                         cue('select');
                         startGame(id);
@@ -150,7 +151,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
                   )}
                 </div>
                 {room.isHost && !enough && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Needs at least {meta.minPlayers} players.
                   </p>
                 )}
