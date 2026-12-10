@@ -1,5 +1,5 @@
 import { SettingsIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -22,9 +22,19 @@ const READY_STEP = 10;
 /** The gear in the header. Room settings live here, away from the 3D scene. */
 export function SettingsDialog({ room }: { room: RoomSnapshot }) {
   const [open, setOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
+  // Closing a dialog hands focus back to its trigger, which would pop the
+  // tooltip open. Hold it back until the pointer or focus moves on.
+  const holdTip = useRef(false);
   useKey(',', () => {
     setOpen(true);
   });
+
+  function onOpenChange(next: boolean): void {
+    setOpen(next);
+    setTipOpen(false);
+    holdTip.current = !next;
+  }
 
   const { readyPercent } = room.match;
   const inLobby = room.match.phase === 'LOBBY' || room.match.game === null;
@@ -33,11 +43,29 @@ export function SettingsDialog({ room }: { room: RoomSnapshot }) {
   const needed = readyNeeded(readyPercent, present);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <Tooltip>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Tooltip
+        open={tipOpen}
+        onOpenChange={(next) => {
+          if (!next || !holdTip.current) {
+            setTipOpen(next);
+          }
+        }}
+      >
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
-            <Button variant="ghost" size="icon" aria-keyshortcuts="," aria-label="Settings">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-keyshortcuts=","
+              aria-label="Settings"
+              onPointerEnter={() => {
+                holdTip.current = false;
+              }}
+              onBlur={() => {
+                holdTip.current = false;
+              }}
+            >
               <SettingsIcon />
             </Button>
           </DialogTrigger>
