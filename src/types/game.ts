@@ -46,6 +46,16 @@ export interface EmotePayload {
   emote: EmoteId;
 }
 
+/** One chat line. Ephemeral. Never stored on the match. */
+export interface ChatPayload {
+  id: string;
+  name: string;
+  hue: number;
+  body: string;
+  at: number;
+  emote: EmoteId | null;
+}
+
 /** Live typing. Ephemeral. Never stored on the match. */
 export interface DraftPayload {
   round: number;

@@ -19,6 +19,7 @@ import type {
 } from 'trystero';
 
 import type {
+  ChatPayload,
   CommitPayload,
   DraftPayload,
   EmotePayload,
@@ -130,6 +131,7 @@ export interface Session {
   grip: MessageAction<GripPayload>;
   jab: MessageAction<JabPayload>;
   emote: MessageAction<EmotePayload>;
+  chat: MessageAction<ChatPayload>;
   draft: MessageAction<DraftPayload>;
   onError: (handler: (error: RoomError) => void) => () => void;
   leave: () => Promise<void>;
@@ -177,6 +179,7 @@ export async function openSession(options: OpenOptions): Promise<Session> {
   const grip = room.makeAction<GripPayload>('grip');
   const jab = room.makeAction<JabPayload>('jab');
   const emote = room.makeAction<EmotePayload>('emote');
+  const chat = room.makeAction<ChatPayload>('chat');
   const draft = room.makeAction<DraftPayload>('draft');
 
   return {
@@ -195,6 +198,7 @@ export async function openSession(options: OpenOptions): Promise<Session> {
     grip,
     jab,
     emote,
+    chat,
     draft,
     onError: (handler) => room.onError(handler),
     leave: () => room.leave(),

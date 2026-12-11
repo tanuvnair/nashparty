@@ -2,7 +2,6 @@ import { CopyIcon, Share2Icon } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from '@/components/ui/toast';
 
-import { EmoteBar } from '@/components/EmoteBar';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -235,8 +234,6 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
           })}
         </div>
       </section>
-
-      <EmoteBar />
 
       {hasScores && (
         <Card>

@@ -28,6 +28,14 @@ import {
   type HostView,
   type LiveSecret,
 } from '@/network/host';
+import {
+  acceptChatMessage,
+  appendChat,
+  cleanChatBody,
+  cleanChatName,
+  EMOTE_GLYPH,
+  type ChatLine,
+} from '@/network/chat';
 import { pushEmote } from '@/stage/emoteBus';
 import { generateSalt, hashMove, verifyMove } from '@/network/crypto';
 import { generateRoomCode, openSession, type Session } from '@/network/p2p';
@@ -75,6 +83,8 @@ export interface RoomSnapshot {
   ledger: Ledger;
   /** Live bomb typing, keyed by player id. Not part of the match. */
   drafts: Record<string, string>;
+  /** Room chat. Ephemeral, and not part of the match. */
+  chat: readonly ChatLine[];
 }
 
 const IDLE: RoomSnapshot = {
@@ -97,6 +107,7 @@ const IDLE: RoomSnapshot = {
   scores: {},
   ledger: {},
   drafts: {},
+  chat: [],
 };
 
 interface Secret {
@@ -123,6 +134,7 @@ let busyVerifying = false;
 let lastError: string | null = null;
 let drafts: Record<string, string> = {};
 let draftRound = -1;
+let chat: readonly ChatLine[] = [];
 let lastBotDraft = '';
 const listeners = new Set<() => void>();
 
@@ -345,6 +357,7 @@ function buildSnapshot(s: Session, status: RoomStatus, error: string | null): Ro
     scores: cumulativeScores(match, results),
     ledger: cumulativeLedger(match, results),
     drafts: draftRound === match.round ? drafts : {},
+    chat,
   };
 }
 
@@ -601,6 +614,12 @@ function bind(s: Session): void {
     s.emote.onMessage((data, context) => {
       pushEmote(context.userId, data.emote);
     }),
+    s.chat.onMessage((data, context) => {
+      const line = acceptChatMessage(data, context.userId);
+      if (line !== null) {
+        rememberChat(line);
+      }
+    }),
     s.draft.onMessage((data, context) => {
       noteDraft(data.round, context.userId, data.text);
       emit();
@@ -659,6 +678,7 @@ async function claimHost(s: Session): Promise<void> {
 
 async function connect(roomId: string, create: boolean): Promise<void> {
   lastError = null;
+  chat = [];
   snapshot = { ...IDLE, status: 'connecting', roomId };
   for (const listener of listeners) {
     listener();
@@ -702,6 +722,7 @@ export async function leaveRoom(): Promise<void> {
   liveSecret = null;
   drafts = {};
   draftRound = -1;
+  chat = [];
   clockOffset = 0;
   if (s !== null) {
     sessionStorage.removeItem(secretKey(s.roomId));
@@ -784,6 +805,36 @@ export function startGauntlet(): boolean {
   return true;
 }
 
+function rememberChat(line: ChatLine): void {
+  const next = appendChat(chat, line);
+  if (next === chat) {
+    return;
+  }
+  chat = next;
+  emit();
+}
+
+function selfChatProfile(s: Session): { name: string; hue: number } | null {
+  const player = snapshot.players.find((item) => item.id === s.self.userId);
+  const name = cleanChatName(player?.name ?? getSavedName());
+  if (name === null) {
+    return null;
+  }
+  return { name, hue: player?.hue ?? hueFor(s.self.userId) };
+}
+
+function publishChat(s: Session, line: ChatLine): void {
+  rememberChat(line);
+  void s.chat.send({
+    id: line.id,
+    name: line.name,
+    hue: line.hue,
+    body: line.body,
+    at: line.at,
+    emote: line.emote,
+  });
+}
+
 /** Broadcast a reaction. The stage plays it from this player's pawn. */
 export function sendEmote(emote: EmoteId): void {
   const s = session;
@@ -792,6 +843,52 @@ export function sendEmote(emote: EmoteId): void {
   }
   pushEmote(s.self.userId, emote);
   void s.emote.send({ emote });
+}
+
+/** Sends a one-tap reaction into the chat and out of this player's pawn. */
+export function sendQuickReply(emote: EmoteId): boolean {
+  const s = session;
+  if (s === null) {
+    return false;
+  }
+  const profile = selfChatProfile(s);
+  if (profile === null) {
+    return false;
+  }
+  sendEmote(emote);
+  publishChat(s, {
+    id: crypto.randomUUID(),
+    userId: s.self.userId,
+    name: profile.name,
+    hue: profile.hue,
+    body: EMOTE_GLYPH[emote],
+    at: Date.now(),
+    emote,
+  });
+  return true;
+}
+
+/** Sends a typed line to everyone in the room. */
+export function sendChat(body: string): boolean {
+  const s = session;
+  if (s === null) {
+    return false;
+  }
+  const text = cleanChatBody(body);
+  const profile = selfChatProfile(s);
+  if (text === null || profile === null) {
+    return false;
+  }
+  publishChat(s, {
+    id: crypto.randomUUID(),
+    userId: s.self.userId,
+    name: profile.name,
+    hue: profile.hue,
+    body: text,
+    at: Date.now(),
+    emote: null,
+  });
+  return true;
 }
 
 /** Tell the room what the bomb holder is typing. Throttle at the call site. */

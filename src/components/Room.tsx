@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import type { GameViewProps } from '@/components/game/GameFrame';
 import { Drumroll } from '@/components/Drumroll';
 import { copyInvite, Lobby } from '@/components/Lobby';
+import { RoomChat } from '@/components/RoomChat';
 import { NameGate } from '@/components/NameGate';
 import { ReadyScreen } from '@/components/ReadyScreen';
 import { Scoreboard } from '@/components/Scoreboard';
@@ -182,8 +183,8 @@ function RoomShell() {
   const inLobby = room.match.phase === 'LOBBY' || room.match.game === null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-4 pb-10 md:max-w-xl">
-      <header className="flex items-center gap-2">
+    <main className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden md:max-w-xl">
+      <header className="flex shrink-0 items-center gap-2 px-4 pt-4">
         <h1 className="sr-only">Room {room.code}</h1>
         {!inLobby && (
           <Badge variant="gold">
@@ -244,29 +245,32 @@ function RoomShell() {
         </div>
       </header>
 
-      {room.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{room.error}</AlertDescription>
-        </Alert>
-      )}
-      {hostGone && (
-        <Alert variant="destructive">
-          <AlertTitle>The host left</AlertTitle>
-          <AlertDescription>
-            Only the room&apos;s creator can run games. Start a new room to keep playing.
-          </AlertDescription>
-        </Alert>
-      )}
-      {hostMissing && (
-        <Alert>
-          <AlertTitle>Still looking for the host</AlertTitle>
-          <AlertDescription>
-            Check that the room code is right. Only the person who made the room can start games.
-          </AlertDescription>
-        </Alert>
-      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+        {room.error !== null && (
+          <Alert variant="destructive">
+            <AlertDescription>{room.error}</AlertDescription>
+          </Alert>
+        )}
+        {hostGone && (
+          <Alert variant="destructive">
+            <AlertTitle>The host left</AlertTitle>
+            <AlertDescription>
+              Only the room&apos;s creator can run games. Start a new room to keep playing.
+            </AlertDescription>
+          </Alert>
+        )}
+        {hostMissing && (
+          <Alert>
+            <AlertTitle>Still looking for the host</AlertTitle>
+            <AlertDescription>
+              Check that the room code is right. Only the person who made the room can start games.
+            </AlertDescription>
+          </Alert>
+        )}
 
-      <RoomBody room={room} />
+        <RoomBody room={room} />
+      </div>
+      <RoomChat room={room} />
     </main>
   );
 }

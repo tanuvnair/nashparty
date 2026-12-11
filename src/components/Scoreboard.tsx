@@ -1,7 +1,6 @@
 import { RotateCcwIcon, DoorOpenIcon } from 'lucide-react';
 
 import { BurstWalk } from '@/components/game/BurstWalk';
-import { EmoteBar } from '@/components/EmoteBar';
 import { Flip } from '@/components/Spring';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShareReceiptButton } from '@/components/ShareReceiptButton';
@@ -215,7 +214,6 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
         ) : null}
         <ShareReceiptButton room={room} />
       </CardFooter>
-      <EmoteBar />
     </Card>
   );
 }
