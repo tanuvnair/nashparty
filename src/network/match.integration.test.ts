@@ -125,6 +125,7 @@ describe('scripted match', () => {
     const presentIds = [HUMAN, ...seated.bots.map((bot) => bot.id)];
     const open = planStartGame(seated, 'red-blue', presentIds, 1_000) as MatchState;
     let script: Script = { match: open, secret: null, presentIds, now: 1_000 };
+    script = seatReady(script);
     script = drive(script, (match) => match.phase === 'COMMIT');
     const humanMove: Move = 'RED';
     script = toResults(script, locks(script.match, { [HUMAN]: humanMove }));
@@ -284,6 +285,7 @@ describe('live bot rounds', () => {
     const presentIds = [HUMAN, ...BOTS.map((bot) => bot.id)];
     const bombOpen = planStartGame(seated, 'pass-the-bomb', presentIds, 1_000) as MatchState;
     let script: Script = { match: bombOpen, secret: null, presentIds, now: 1_000 };
+    script = seatReady(script);
     script = drive(script, (match) => match.phase === 'TIMER');
     if (script.match.live?.kind === 'bomb') {
       script.match.live.holder = 'bot-coward';
@@ -299,6 +301,7 @@ describe('live bot rounds', () => {
 
     const switchOpen = planStartGame(script.match, 'dead-switch', presentIds, script.now) as MatchState;
     script = { match: switchOpen, secret: null, presentIds, now: script.now };
+    script = seatReady(script);
     script = drive(script, (match) => match.phase === 'TIMER');
     script = drive(script, (match) => {
       const live = match.live?.kind === 'switch' ? match.live : null;

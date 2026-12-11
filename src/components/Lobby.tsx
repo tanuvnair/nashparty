@@ -67,6 +67,14 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
   useKey('s', () => {
     void shareInvite(room.roomId, room.code);
   }, canShare);
+  useKey('g', () => {
+    cue('select');
+    startGauntlet();
+  }, room.isHost && canPlay(room));
+  useKey('b', () => {
+    cue('select');
+    addBots();
+  }, room.isHost && room.match.bots.length === 0);
 
   useEffect(() => {
     if (!room.isHost) {
@@ -165,22 +173,26 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
             <Button
               size="lg"
               disabled={!canPlay(room)}
+              aria-keyshortcuts="G"
               onClick={() => {
                 cue('select');
                 startGauntlet();
               }}
             >
               Start 5-round gauntlet
+              <Kbd>G</Kbd>
             </Button>
             {room.match.bots.length === 0 && (
               <Button
                 variant="secondary"
+                aria-keyshortcuts="B"
                 onClick={() => {
                   cue('select');
                   addBots();
                 }}
               >
                 Add bots
+                <Kbd>B</Kbd>
               </Button>
             )}
           </div>

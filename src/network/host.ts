@@ -287,14 +287,16 @@ export function planStartGame(
   const seated = new Set(presentIds);
   const bots = base.bots.filter((bot) => seated.has(bot.id));
   const botIds = new Set(bots.map((bot) => bot.id));
+  // Another person keeps the rules on screen, so the host who picked the game
+  // can already be ready. Alone with bots, the host still has to read them.
+  const hostAlreadyReady = presentIds.some((id) => id !== host && !botIds.has(id));
   return {
     ...base,
     bots,
     phase: 'READY',
     game,
     roster: [],
-    // The host just picked this game, and bots are ready with them.
-    ready: presentIds.filter((id) => id === host || botIds.has(id)),
+    ready: presentIds.filter((id) => botIds.has(id) || (id === host && hostAlreadyReady)),
     stamp: now,
     forfeited: [],
     live: null,
@@ -854,12 +856,20 @@ function planGauntletBeat(view: HostView): HostStep | null {
   return started === null ? null : { match: started };
 }
 
-/** Starts the game once enough of the people who are here have said they are ready. */
+/** Starts the game once enough people, and enough humans, have said they are ready. */
 function planReadyTick(view: HostView): HostStep | null {
   const { match, presentIds, now } = view;
   const present = new Set(presentIds);
-  const ready = match.ready.filter((id) => present.has(id)).length;
-  if (ready < readyNeeded(match.readyPercent, presentIds.length)) {
+  const bots = new Set(match.bots.map((bot) => bot.id));
+  const humans = presentIds.filter((id) => !bots.has(id));
+  const readyIds = match.ready.filter((id) => present.has(id));
+  const humanReady = readyIds.filter((id) => !bots.has(id)).length;
+  // Bots count toward the room, but they cannot skip the rules for the people.
+  if (
+    humans.length === 0
+    || humanReady < readyNeeded(match.readyPercent, humans.length)
+    || readyIds.length < readyNeeded(match.readyPercent, presentIds.length)
+  ) {
     return null;
   }
   const started = planBegin(match, presentIds, now, randomOf(view));

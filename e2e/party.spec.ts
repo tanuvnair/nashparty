@@ -20,8 +20,19 @@ async function addBots(page: Page): Promise<void> {
   await expect(page.getByText('Needs 2 people')).toHaveCount(0);
 }
 
+/** Leave the rules screen. Bots are already ready; the host still has to read it. */
+async function readTheRules(page: Page): Promise<void> {
+  const ready = page.getByRole('button', { name: 'I am ready' });
+  await expect(page.getByText('Read how it works, then tap ready.')).toBeVisible();
+  await press(ready);
+}
+
 /** Act on whatever game is on screen so a commit round does not sit for 45 seconds. */
 async function nudge(page: Page): Promise<void> {
+  const ready = page.getByRole('button', { name: 'I am ready' });
+  if (await ready.isVisible().catch(() => false)) {
+    await press(ready);
+  }
   const red = page.getByRole('radio', { name: 'Red' });
   const lock = page.getByRole('button', { name: /Lock it/ });
   if (await red.isVisible().catch(() => false)) {
@@ -57,6 +68,7 @@ test('a solo visitor can seat bots and finish Red or Blue', async ({ page }) => 
   await expect(chat.getByRole('log', { name: 'Messages' }).getByText('nice try')).toBeVisible();
   await press(chat.getByRole('button', { name: 'Close chat' }));
   await press(page.getByRole('button', { name: 'Play Red or Blue' }));
+  await readTheRules(page);
   await expect(page.getByRole('button', { name: /Lock it/ })).toBeVisible();
   await press(page.getByRole('radio', { name: 'Red' }));
   await press(page.getByRole('button', { name: /Lock it/ }));
@@ -88,6 +100,7 @@ test('Overclock shows the shove order before the bids land', async ({ page }) =>
   await createRoom(page);
   await addBots(page);
   await press(page.getByRole('button', { name: 'Play Overclock' }));
+  await readTheRules(page);
   await expect(page.getByText('This burst lands in this order')).toBeVisible();
   await expect(page.getByText(/\d\. Chaos Bot/)).toBeVisible();
   await press(page.getByRole('button', { name: '+10' }));

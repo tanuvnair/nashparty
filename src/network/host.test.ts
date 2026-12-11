@@ -379,10 +379,18 @@ describe('bots', () => {
     expect(planStartGame(LOBBY, 'red-blue', ['a'], 0)).toBeNull();
     const open = planStartGame(withBots(), 'red-blue', seats(), 1_000);
     expect(open?.phase).toBe('READY');
-    expect(open?.ready.slice().sort()).toEqual(seats().slice().sort());
-    const begun = planTick(view(open as MatchState, { presentIds: seats(), now: 1_100 }))?.match;
+    expect(open?.ready.slice().sort()).toEqual(BOTS.map((bot) => bot.id).sort());
+    expect(planTick(view(open as MatchState, { presentIds: seats(), now: 1_100 }))).toBeNull();
+    const armed = planReady(view(open as MatchState, { presentIds: seats(), now: 1_050 }), 'a', true);
+    const begun = planTick(view(armed as MatchState, { presentIds: seats(), now: 1_100 }))?.match;
     expect(begun?.phase).toBe('COMMIT');
     expect(begun?.roster).toEqual(expect.arrayContaining(seats()));
+  });
+
+  it('keeps the rules up when bots already fill a lower ready percent', () => {
+    const quiet = { ...withBots(), readyPercent: 50 };
+    const open = planStartGame(quiet, 'red-blue', seats(), 1_000) as MatchState;
+    expect(planTick(view(open, { presentIds: seats(), now: 1_100 }))).toBeNull();
   });
 
   it('drops bots in the lobby when a second human arrives, and keeps them mid-round', () => {
@@ -397,7 +405,8 @@ describe('bots', () => {
     const lobby = withBots();
     const ids = seats();
     const open = planStartGame(lobby, 'pass-the-bomb', ids, 1_000) as MatchState;
-    const started = planTick(view(open, { presentIds: ids, now: 1_100, random: fixed }));
+    const armed = planReady(view(open, { presentIds: ids, now: 1_050 }), 'a', true) as MatchState;
+    const started = planTick(view(armed, { presentIds: ids, now: 1_100, random: fixed }));
     const match = started?.match;
     if (match?.live?.kind !== 'bomb' || started?.secret === null || started === null) {
       throw new Error('expected a bomb');

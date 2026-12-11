@@ -31,6 +31,9 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
   const readyIds = new Set(match.ready);
   const readyCount = room.players.filter((player) => readyIds.has(player.id)).length;
   const needed = readyNeeded(match.readyPercent, present);
+  const humans = room.players.filter((player) => !player.isBot);
+  const humanReady = humans.filter((player) => readyIds.has(player.id)).length;
+  const humanNeeded = readyNeeded(match.readyPercent, humans.length);
   const iAmReady = readyIds.has(room.selfId);
   const enoughPlayers = meta !== null && present >= meta.minPlayers;
 
@@ -47,7 +50,7 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
     return null;
   }
 
-  const waitingFor = needed - readyCount;
+  const waitingFor = Math.max(humanNeeded - humanReady, needed - readyCount);
   const status = !enoughPlayers
     ? `Waiting for more players. ${meta.title} needs ${meta.minPlayers}.`
     : waitingFor > 0
