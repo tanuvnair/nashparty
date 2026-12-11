@@ -5,7 +5,7 @@ import { bombHeat } from '@/games/resolvers/passTheBomb';
 import { Burst, damp, glowMaterial, makeTable, metalMaterial, TokenRing } from '../kit';
 import { COLORS } from '../palette';
 import type { StageFrame } from '../types';
-import { BaseScene, seatedPlayers } from './common';
+import { BaseScene, drumSpin, playEmotes, seatedPlayers } from './common';
 
 /** A cartoon bomb that heats up the longer the current holder has had it. */
 export class BombScene extends BaseScene {
@@ -40,6 +40,7 @@ export class BombScene extends BaseScene {
     const { dt, time, reduced, snap, hostNow } = frame;
     const live = snap.match.live?.kind === 'bomb' ? snap.match.live : null;
     this.ring.sync(seatedPlayers(frame), dt, time, reduced);
+    playEmotes(this.ring, frame);
     const held = live === null ? 0 : hostNow - live.heldAt;
     const target = snap.match.phase === 'RESULTS' ? 1 : bombHeat(held);
     this.heat = damp(this.heat, target, 6, dt);
@@ -61,7 +62,7 @@ export class BombScene extends BaseScene {
     const beat = reduced ? 1 : 1 + Math.sin(time * (4 + this.heat * 18)) * (0.02 + this.heat * 0.08);
     this.bomb.visible = !this.exploded;
     this.bomb.scale.setScalar(beat);
-    this.bomb.rotation.y += dt * (reduced ? 0 : 0.4 + this.heat * 2);
+    this.bomb.rotation.y += dt * (reduced ? 0 : (0.4 + this.heat * 2) * drumSpin(frame));
     this.sparkMaterial.emissive.set(this.heat > 0.55 ? COLORS.crimson : COLORS.amber);
     this.sparkMaterial.emissiveIntensity = 1.2 + this.heat * 2;
     this.light.color.set(this.heat > 0.55 ? COLORS.crimson : COLORS.amber);

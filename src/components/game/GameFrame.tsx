@@ -36,6 +36,7 @@ const PHASE_LABEL: Record<Phase, string> = {
   COMMIT: 'Your move',
   REVEAL: 'Show it',
   TIMER: 'Live',
+  DRUM: 'Hold on',
   RESULTS: 'The damage',
 };
 

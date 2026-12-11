@@ -2,6 +2,7 @@ import { CopyIcon, Share2Icon } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from '@/components/ui/toast';
 
+import { EmoteBar } from '@/components/EmoteBar';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ import {
 import { GAME_META } from '@/games/resolvers';
 import { formatRoomCode } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
-import { startGame, type RoomSnapshot } from '@/stores/roomStore';
+import { addBots, startGame, startGauntlet, type RoomSnapshot } from '@/stores/roomStore';
 import { GAME_IDS, type GameId } from '@/types/game';
 
 export function inviteUrl(roomId: string): string {
@@ -41,6 +42,20 @@ async function shareInvite(roomId: string, code: string) {
 
 function canStart(room: RoomSnapshot, id: GameId): boolean {
   return room.players.length >= GAME_META[id].minPlayers && room.hostPresent;
+}
+
+function canPlay(room: RoomSnapshot): boolean {
+  return room.players.length >= 2 && room.hostPresent;
+}
+
+function tagVariant(tag: string): 'crimson' | 'cobalt' | 'gold' {
+  if (tag === 'PANIC') {
+    return 'crimson';
+  }
+  if (tag === 'BLUFF') {
+    return 'cobalt';
+  }
+  return 'gold';
 }
 
 export function Lobby({ room }: { room: RoomSnapshot }) {
@@ -133,6 +148,7 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
                 {player.isSelf && <span className="text-muted-foreground"> (you)</span>}
               </span>
               {player.isHost && <Badge variant="gold">Host</Badge>}
+              {player.isBot && <Badge variant="secondary">Bot</Badge>}
             </li>
           ))}
         </ul>
@@ -145,6 +161,31 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
             <p className="text-sm text-muted-foreground">The host picks. Heckle them.</p>
           )}
         </div>
+        {room.isHost && (
+          <div className="flex flex-col gap-2">
+            <Button
+              size="lg"
+              disabled={!canPlay(room)}
+              onClick={() => {
+                cue('select');
+                startGauntlet();
+              }}
+            >
+              Start 5-round gauntlet
+            </Button>
+            {room.match.bots.length === 0 && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  cue('select');
+                  addBots();
+                }}
+              >
+                Add bots
+              </Button>
+            )}
+          </div>
+        )}
         <div className="grid animate-rise grid-cols-1 gap-2 sm:grid-cols-2">
           {GAME_IDS.map((id, index) => {
             const meta = GAME_META[id];
@@ -155,14 +196,19 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
                   <span className="font-semibold">{meta.title}</span>
                   {room.isHost && <Kbd>{index + 1}</Kbd>}
                 </span>
-                <span className="text-sm text-muted-foreground">{meta.blurb}</span>
+                <span className="flex items-center gap-2">
+                  <Badge variant={tagVariant(meta.tag)}>
+                    {meta.tag}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">{meta.hook}</span>
+                </span>
                 {room.isHost && !enough && (
                   <span className="text-sm text-gold-soft">Needs {meta.minPlayers} people</span>
                 )}
               </>
             );
             const className =
-              'flex h-full min-h-24 flex-col items-start gap-1 rounded-xl border border-border bg-card px-4 py-3 text-left outline-none';
+              'glass flex h-full min-h-24 flex-col items-start gap-1 rounded-xl px-4 py-3 text-left outline-none';
             if (!room.isHost) {
               return (
                 <div key={id} className={className}>
@@ -189,6 +235,8 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
           })}
         </div>
       </section>
+
+      <EmoteBar />
 
       {hasScores && (
         <Card>

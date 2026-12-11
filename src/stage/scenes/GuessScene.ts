@@ -5,7 +5,7 @@ import { guessTarget } from '@/games/resolvers/guessTwoThirds';
 import { damp, disposeObject, glowMaterial, metalMaterial } from '../kit';
 import { COLORS, playerHsl } from '../palette';
 import type { StageFrame } from '../types';
-import { BaseScene } from './common';
+import { BaseScene, drumSpin } from './common';
 
 const HALF_WIDTH = 4;
 
@@ -159,7 +159,7 @@ export class GuessScene extends BaseScene {
     if (showPreview) {
       this.previewX = damp(this.previewX, lineX(selection), 14, dt);
       this.preview.group.position.set(this.previewX, 0, 0.6);
-      this.preview.head.rotation.y += dt * 2;
+      this.preview.head.rotation.y += dt * 2 * drumSpin(frame);
     }
 
     const sinceSweep = time - this.sweepStart;

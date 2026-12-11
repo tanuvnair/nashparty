@@ -11,6 +11,7 @@ export const COLORS = {
   crimson: 0xef4444,
   cobalt: 0x3b82f6,
   gold: 0xf59e0b,
+  orange: 0xf97316,
   amber: 0xfbbf24,
   cyan: 0x22d3ee,
   ember: 0xdc2626,

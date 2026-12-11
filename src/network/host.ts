@@ -4,6 +4,15 @@
  * every phase change unit-testable without a network.
  */
 
+import {
+  BOTS,
+  botBombDelayMs,
+  botBombWord,
+  botCommitMove,
+  botDraftText,
+  botHoldMs,
+  botRoll,
+} from '@/games/bots';
 import { judgeWord, pickCategory } from '@/games/resolvers/categories';
 import { rollBlowMs, SWITCH_COST, switchPoints } from '@/games/resolvers/deadSwitch';
 import {
@@ -22,6 +31,7 @@ import { PASS_POINTS, rollFuseMs } from '@/games/resolvers/passTheBomb';
 import type {
   BombLive,
   CommitPayload,
+  DraftPayload,
   GameId,
   JabTrick,
   Ledger,
@@ -31,12 +41,19 @@ import type {
   Move,
   ReactorLive,
   RevealPayload,
+  SwitchGrip,
   SwitchLive,
 } from '@/types/game';
-import { EMPTY_MATCH } from '@/types/game';
+import { EMPTY_MATCH, GAME_IDS } from '@/types/game';
 
 export const COMMIT_MS = 45_000;
 export const REVEAL_MS = 15_000;
+export const DRUM_MS = 1_500;
+export const DRUM_REDUCED_MS = 400;
+export const RESULTS_BEAT_MS = 4_000;
+export const GAUNTLET_ROUNDS = 5;
+export const FINALE_INDEX = GAUNTLET_ROUNDS - 1;
+export const FINALE_SCALE = 2;
 
 /** Hidden numbers that must never ride along in the shared match. */
 export interface LiveSecret {
@@ -50,6 +67,8 @@ export interface HostStep {
   match: MatchState;
   /** Set when the hidden timer or cap changed. Omit to leave the host's secret alone. */
   secret?: LiveSecret | null;
+  /** Ephemeral typing. Never written onto the match. */
+  draft?: DraftPayload & { userId: string };
 }
 
 export interface StartedGame {
@@ -68,6 +87,8 @@ export interface HostView {
   now: number;
   secret: LiveSecret | null;
   random?: () => number;
+  /** Shortens the drumroll. The stage reads the same media query on its own. */
+  reduced?: boolean;
 }
 
 export function secureRandom(): number {
@@ -89,7 +110,7 @@ export function shuffle<T>(items: readonly T[], random: () => number = secureRan
 }
 
 function emptyLedgerEntry(): LedgerEntry {
-  return { casualties: 0 };
+  return { casualties: 0, redPicks: 0, reactorBusts: 0, longestHoldMs: 0 };
 }
 
 /** Adds ledger increments from a finished game. */
@@ -99,14 +120,36 @@ export function mergeLedger(
 ): Ledger {
   const merged: Ledger = {};
   for (const [id, entry] of Object.entries(ledger)) {
-    merged[id] = { ...entry };
+    merged[id] = { ...emptyLedgerEntry(), ...entry };
   }
   for (const [id, increments] of Object.entries(stats)) {
     const entry = merged[id] ?? emptyLedgerEntry();
     entry.casualties += increments.casualties ?? 0;
+    entry.redPicks += increments.redPicks ?? 0;
+    entry.reactorBusts += increments.reactorBusts ?? 0;
+    entry.longestHoldMs = Math.max(entry.longestHoldMs, increments.longestHoldMs ?? 0);
     merged[id] = entry;
   }
   return merged;
+}
+
+/** 2 on the gauntlet finale, 1 otherwise. */
+export function pointScale(match: MatchState): number {
+  return match.gauntlet !== null && match.gauntlet.index === FINALE_INDEX ? FINALE_SCALE : 1;
+}
+
+export function scaleDeltas(
+  deltas: Record<string, number>,
+  scale: number,
+): Record<string, number> {
+  if (scale === 1) {
+    return deltas;
+  }
+  const scaled: Record<string, number> = {};
+  for (const [id, delta] of Object.entries(deltas)) {
+    scaled[id] = delta * scale;
+  }
+  return scaled;
 }
 
 function resolveFromMatch(match: MatchState, moves: Record<string, Move | null>) {
@@ -134,7 +177,7 @@ function randomOf(view: HostView): () => number {
 
 /** Folds a finished game's scores and ledger into the cumulative totals. */
 function foldResults(match: MatchState): MatchState {
-  if (match.phase !== 'RESULTS' || match.game === null) {
+  if ((match.phase !== 'RESULTS' && match.phase !== 'DRUM') || match.game === null) {
     return match;
   }
   const outcome = resolveFromMatch(match, match.moves ?? {});
@@ -149,8 +192,8 @@ function foldResults(match: MatchState): MatchState {
   };
 }
 
-/** Moves from RESULTS back to the lobby, keeping cumulative scores. */
-export function planReturnToLobby(match: MatchState, now: number): MatchState {
+/** Folds the round and keeps the table (bots, gauntlet) for the next game. */
+function carryForward(match: MatchState, now: number): MatchState {
   const folded = foldResults(match);
   return {
     ...EMPTY_MATCH,
@@ -159,14 +202,21 @@ export function planReturnToLobby(match: MatchState, now: number): MatchState {
     round: folded.round,
     scoresBefore: folded.scoresBefore,
     ledgerBefore: folded.ledgerBefore,
+    bots: folded.bots,
+    gauntlet: folded.gauntlet,
     stamp: now,
   };
+}
+
+/** Moves from RESULTS back to the lobby, keeping cumulative scores. */
+export function planReturnToLobby(match: MatchState, now: number): MatchState {
+  return { ...carryForward(match, now), gauntlet: null };
 }
 
 function emptyGrips(roster: readonly string[]): SwitchLive['grips'] {
   const grips: SwitchLive['grips'] = {};
   for (const id of roster) {
-    grips[id] = { holding: false, since: 0, banked: 0 };
+    grips[id] = { holding: false, since: 0, banked: 0, peakMs: 0 };
   }
   return grips;
 }
@@ -190,6 +240,24 @@ export function readyNeeded(percent: number, present: number): number {
   return Math.min(present, Math.max(Math.min(2, present), wanted));
 }
 
+/**
+ * True when every real player in the round has a commitment for `round`.
+ * Bots never publish on the commit channel; the host fills those in itself.
+ */
+export function humansHaveLocked(
+  participants: readonly string[],
+  forfeited: readonly string[],
+  botIds: readonly string[],
+  commits: Readonly<Record<string, { round: number } | undefined>>,
+  round: number,
+): boolean {
+  const bots = new Set(botIds);
+  const out = new Set(forfeited);
+  return participants
+    .filter((id) => !out.has(id) && !bots.has(id))
+    .every((id) => commits[id]?.round === round);
+}
+
 export const MIN_READY_PERCENT = 10;
 
 /** Host: change how much of the room must be ready. Only meaningful in the lobby. */
@@ -211,18 +279,22 @@ export function planStartGame(
   presentIds: string[],
   now: number,
 ): MatchState | null {
-  const base = match.phase === 'LOBBY' ? match : planReturnToLobby(match, now);
+  const base = match.phase === 'LOBBY' ? match : carryForward(match, now);
   if (presentIds.length < GAME_META[game].minPlayers) {
     return null;
   }
   const host = base.hostUserId;
+  const seated = new Set(presentIds);
+  const bots = base.bots.filter((bot) => seated.has(bot.id));
+  const botIds = new Set(bots.map((bot) => bot.id));
   return {
     ...base,
+    bots,
     phase: 'READY',
     game,
     roster: [],
-    // The host just picked this game, so they are ready already.
-    ready: presentIds.includes(host) ? [host] : [],
+    // The host just picked this game, and bots are ready with them.
+    ready: presentIds.filter((id) => id === host || botIds.has(id)),
     stamp: now,
     forfeited: [],
     live: null,
@@ -324,6 +396,7 @@ export function planBegin(
       banked: {},
       burst: 1,
       dumps: [],
+      order: [...roster],
       cap: null,
       busted: null,
     };
@@ -427,16 +500,18 @@ export function planGrip(
   ) {
     return null;
   }
-  const grip = live.grips[fromId] ?? { holding: false, since: 0, banked: 0 };
+  const grip = live.grips[fromId] ?? { holding: false, since: 0, banked: 0, peakMs: 0 };
   if (holding === grip.holding) {
     return null;
   }
-  const nextGrip = holding
-    ? { holding: true, since: now, banked: grip.banked }
+  const heldMs = grip.holding ? Math.max(0, now - grip.since) : 0;
+  const nextGrip: SwitchGrip = holding
+    ? { holding: true, since: now, banked: grip.banked, peakMs: grip.peakMs }
     : {
         holding: false,
         since: 0,
-        banked: grip.banked + (grip.holding ? switchPoints(now - grip.since) : 0),
+        banked: grip.banked + (grip.holding ? switchPoints(heldMs) : 0),
+        peakMs: Math.max(grip.peakMs, heldMs),
       };
   return {
     ...match,
@@ -491,15 +566,16 @@ function finishResults(
   match: MatchState,
   moves: Record<string, Move | null>,
   now: number,
+  reduced = false,
 ): MatchState {
   const outcome = resolveFromMatch(match, moves);
   return {
     ...match,
-    phase: 'RESULTS',
+    phase: 'DRUM',
     stamp: now,
-    endsAt: null,
+    endsAt: now + (reduced ? DRUM_REDUCED_MS : DRUM_MS),
     moves,
-    deltas: outcome?.deltas ?? {},
+    deltas: scaleDeltas(outcome?.deltas ?? {}, pointScale(match)),
   };
 }
 
@@ -536,18 +612,20 @@ function settleReactor(view: HostView, moves: Record<string, Move | null>): Matc
   for (const id of match.roster) {
     adds[id] = reactorChunk(moves[id] ?? null);
   }
-  const dumps = [...live.dumps, { order: [...match.roster], adds }];
+  const order = live.order.length > 0 ? [...live.order] : [...match.roster];
+  const dumps = [...live.dumps, { order, adds }];
   const replay = replayReactor(dumps, cap);
   const nextLive: ReactorLive = {
     ...live,
     charge: replay.charge,
     banked: replay.banked,
     dumps,
+    order,
     cap: replay.busted === null ? null : cap,
     busted: replay.busted,
   };
   if (replay.busted !== null) {
-    return finishResults({ ...match, live: nextLive }, moves, now);
+    return finishResults({ ...match, live: nextLive }, moves, now, view.reduced === true);
   }
   return {
     ...match,
@@ -558,7 +636,7 @@ function settleReactor(view: HostView, moves: Record<string, Move | null>): Matc
     forfeited: [],
     moves: null,
     deltas: null,
-    live: { ...nextLive, burst: live.burst + 1 },
+    live: { ...nextLive, burst: live.burst + 1, order: shuffle(match.roster, randomOf(view)), cap: null, busted: null },
   };
 }
 
@@ -587,7 +665,7 @@ function planRevealTick(view: HostView): MatchState | null {
     return settleReactor(view, moves);
   }
 
-  return finishResults(match, moves, now);
+  return finishResults(match, moves, now, view.reduced === true);
 }
 
 function asStep(match: MatchState | null): HostStep | null {
@@ -602,13 +680,13 @@ function planBombTick(view: HostView, live: BombLive): HostStep | null {
     );
     const next = others[Math.floor(randomOf(view)() * others.length)];
     if (next === undefined) {
-      return step(finishResults(match, {}, now));
+      return step(finishResults(match, {}, now, view.reduced === true));
     }
     return handBomb(match, live, next, now, randomOf(view), live.banked, live.used);
   }
   const fuse = view.secret?.fuseEndsAt;
   if (view.secret?.deal === live.deal && fuse !== null && fuse !== undefined && now >= fuse) {
-    return step(finishResults(match, {}, now));
+    return step(finishResults(match, {}, now, view.reduced === true));
   }
   return null;
 }
@@ -621,10 +699,159 @@ function planTimerTick(view: HostView): HostStep | null {
   if (match.game === 'dead-switch' && match.live?.kind === 'switch') {
     const blow = view.secret?.blowAt;
     if (view.secret?.deal === match.live.deal && blow !== null && blow !== undefined && now >= blow) {
-      return step(finishResults(match, {}, now));
+      return step(finishResults(match, {}, now, view.reduced === true));
     }
   }
   return null;
+}
+
+/** Puts the three bots in the lobby. */
+export function planAddBots(match: MatchState, now: number): MatchState | null {
+  if (match.phase !== 'LOBBY') {
+    return null;
+  }
+  const same = match.bots.length === BOTS.length && BOTS.every((bot, index) => match.bots[index]?.id === bot.id);
+  if (same) {
+    return null;
+  }
+  return { ...match, bots: BOTS.map((bot) => ({ ...bot })), stamp: now };
+}
+
+/**
+ * Drops bots when a second human is in the lobby.
+ * Mid-round they stay seated; the next game leaves them out.
+ */
+export function planSyncBots(match: MatchState, humanIds: string[], now: number): MatchState | null {
+  const guests = humanIds.filter((id) => id !== match.hostUserId && id !== '');
+  if (guests.length === 0 || match.bots.length === 0 || match.phase !== 'LOBBY') {
+    return null;
+  }
+  return { ...match, bots: [], stamp: now };
+}
+
+/** Shuffles all five games and opens the first on the ready screen. */
+export function planStartGauntlet(
+  match: MatchState,
+  presentIds: string[],
+  now: number,
+  random: () => number = secureRandom,
+): MatchState | null {
+  if (match.phase !== 'LOBBY') {
+    return null;
+  }
+  const queue = shuffle([...GAME_IDS], random);
+  const first = queue[0];
+  if (first === undefined) {
+    return null;
+  }
+  return planStartGame({ ...match, gauntlet: { index: 0, queue } }, first, presentIds, now);
+}
+
+/** Fills lock-ins for bots so a solo host does not wait on seats that have no phone. */
+function applyBotCommitments(view: HostView): HostView {
+  const { match } = view;
+  if (match.bots.length === 0 || match.game === null) {
+    return view;
+  }
+  if (match.phase !== 'COMMIT' && match.phase !== 'REVEAL') {
+    return view;
+  }
+  if (match.game === 'pass-the-bomb' || match.game === 'dead-switch') {
+    return view;
+  }
+  const commits = { ...view.commits };
+  const reveals = { ...view.reveals };
+  const verified = { ...view.verified };
+  for (const bot of match.bots) {
+    if (match.roster.length > 0 && !match.roster.includes(bot.id)) {
+      continue;
+    }
+    const move = botCommitMove(bot.style, match.game, () => botRoll(bot.id, match.round));
+    commits[bot.id] = { round: match.round, hash: `bot:${bot.id}:${match.round}` };
+    reveals[bot.id] = { round: match.round, move, salt: 'bot' };
+    verified[bot.id] = true;
+  }
+  return { ...view, commits, reveals, verified };
+}
+
+/** One bot action for a live game. A draft leaves the match untouched. */
+function planBotAct(view: HostView): HostStep | null {
+  const { match, now } = view;
+  if (match.bots.length === 0 || match.phase !== 'TIMER' || match.live === null) {
+    return null;
+  }
+  if (match.live.kind === 'bomb') {
+    const live = match.live;
+    const bot = match.bots.find((seat) => seat.id === live.holder);
+    if (bot === undefined) {
+      return null;
+    }
+    const delay = botBombDelayMs(bot.style);
+    const elapsed = Math.max(0, now - live.heldAt);
+    const salt = match.round + live.used.length * 10 + (live.reject === null ? 0 : 1);
+    const word = botBombWord(bot.style, live.category, () => botRoll(bot.id, salt));
+    if (elapsed < delay) {
+      return {
+        match,
+        draft: { userId: bot.id, round: match.round, text: botDraftText(word, elapsed, delay) },
+      };
+    }
+    return planPass(view, bot.id, match.round, word);
+  }
+  if (match.live.kind === 'switch') {
+    const live = match.live;
+    for (const bot of match.bots) {
+      if (!match.roster.includes(bot.id)) {
+        continue;
+      }
+      const grip = live.grips[bot.id] ?? { holding: false, since: 0, banked: 0, peakMs: 0 };
+      if (!grip.holding && grip.peakMs === 0 && grip.banked === 0) {
+        const pressed = planGrip(view, bot.id, match.round, true);
+        if (pressed !== null) {
+          return { match: pressed };
+        }
+      }
+      const limit = botHoldMs(bot.style, () => botRoll(bot.id, match.round));
+      if (grip.holding && now - grip.since >= limit) {
+        const released = planGrip(view, bot.id, match.round, false);
+        if (released !== null) {
+          return { match: released };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function planDrumTick(view: HostView): HostStep | null {
+  const { match, now } = view;
+  if (match.endsAt === null || now < match.endsAt) {
+    return null;
+  }
+  return { match: { ...match, phase: 'RESULTS', stamp: now, endsAt: null } };
+}
+
+function planGauntletBeat(view: HostView): HostStep | null {
+  const { match, now, presentIds } = view;
+  const gauntlet = match.gauntlet;
+  if (gauntlet === null || gauntlet.index >= FINALE_INDEX) {
+    return null;
+  }
+  if (now < match.stamp + RESULTS_BEAT_MS) {
+    return null;
+  }
+  const nextIndex = gauntlet.index + 1;
+  const game = gauntlet.queue[nextIndex];
+  if (game === undefined) {
+    return null;
+  }
+  const started = planStartGame(
+    { ...match, gauntlet: { index: nextIndex, queue: gauntlet.queue } },
+    game,
+    presentIds,
+    now,
+  );
+  return started === null ? null : { match: started };
 }
 
 /** Starts the game once enough of the people who are here have said they are ready. */
@@ -641,16 +868,39 @@ function planReadyTick(view: HostView): HostStep | null {
 
 /** Advances the match when its current phase has everything it needs. */
 export function planTick(view: HostView): HostStep | null {
-  switch (view.match.phase) {
-    case 'READY':
-      return planReadyTick(view);
-    case 'COMMIT':
-      return asStep(planCommitTick(view));
-    case 'REVEAL':
-      return asStep(planRevealTick(view));
-    case 'TIMER':
-      return planTimerTick(view);
-    default:
-      return null;
+  const acted = planBotAct(view);
+  if (acted !== null && acted.match !== view.match) {
+    return acted;
   }
+  const seated = applyBotCommitments(view);
+  let step: HostStep | null;
+  switch (seated.match.phase) {
+    case 'READY':
+      step = planReadyTick(seated);
+      break;
+    case 'COMMIT':
+      step = asStep(planCommitTick(seated));
+      break;
+    case 'REVEAL':
+      step = asStep(planRevealTick(seated));
+      break;
+    case 'TIMER':
+      step = planTimerTick(seated);
+      break;
+    case 'DRUM':
+      step = planDrumTick(seated);
+      break;
+    case 'RESULTS':
+      step = planGauntletBeat(seated);
+      break;
+    default:
+      step = null;
+  }
+  if (step === null && acted?.draft !== undefined) {
+    return { match: view.match, draft: acted.draft };
+  }
+  if (step !== null && acted?.draft !== undefined) {
+    return { ...step, draft: acted.draft };
+  }
+  return step;
 }

@@ -47,6 +47,15 @@ export function DeadSwitch({ room }: GameViewProps) {
     setGrip(next);
   }
 
+  const callouts = room.match.roster.flatMap((id) => {
+    const held = live?.grips[id];
+    if (held === undefined || held.holding || held.peakMs <= 0) {
+      return [];
+    }
+    const mult = switchMultiplier(held.peakMs).toFixed(1);
+    return [`${nameOf(room.players, id)} chickened out at ${mult}x`];
+  });
+
   useEffect(() => {
     return () => {
       if (sent.current) {
@@ -151,6 +160,15 @@ export function DeadSwitch({ room }: GameViewProps) {
                   : `Banked ${banked}. Hold to start climbing.`}
               </p>
             </div>
+            {callouts.length > 0 && (
+              <ul className="flex flex-col gap-1" aria-live="polite">
+                {callouts.map((line) => (
+                  <li key={line} className="text-center text-sm text-gold-soft">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            )}
             <button
               type="button"
               disabled={!seated}

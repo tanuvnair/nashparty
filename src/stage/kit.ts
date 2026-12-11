@@ -2,7 +2,38 @@
 
 import * as THREE from 'three/webgpu';
 
+import type { EmoteId } from '@/types/game';
+
 import { COLORS, playerHsl } from './palette';
+
+const EMOTE_GLYPH: Record<EmoteId, string> = {
+  skull: '💀',
+  clown: '🤡',
+  fire: '🔥',
+  eyes: '👀',
+};
+
+const glyphTextures = new Map<EmoteId, THREE.Texture>();
+
+function glyphTexture(emote: EmoteId): THREE.Texture {
+  const cached = glyphTextures.get(emote);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (context !== null) {
+    context.font = '96px serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(EMOTE_GLYPH[emote], 64, 72);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  glyphTextures.set(emote, texture);
+  return texture;
+}
 
 /** Frame-rate independent exponential smoothing. */
 export function damp(current: number, target: number, lambda: number, dt: number): number {
@@ -197,9 +228,16 @@ interface Token {
 }
 
 /** Glowing player tokens seated around the table. */
+interface FlyingGlyph {
+  sprite: THREE.Sprite;
+  life: number;
+  velocity: THREE.Vector3;
+}
+
 export class TokenRing {
   readonly group = new THREE.Group();
   private readonly tokens = new Map<string, Token>();
+  private readonly flying: FlyingGlyph[] = [];
 
   constructor(
     private radius: number,
@@ -247,6 +285,49 @@ export class TokenRing {
       token.ring.rotation.z += dt * (reduced ? 0 : 0.8);
       token.orb.position.y = 0.34 + (reduced ? 0 : Math.sin(time * 2 + index) * 0.04);
     });
+    this.stepGlyphs(dt);
+  }
+
+  /** A short burst of glyphs out of one pawn. */
+  emit(id: string, emote: EmoteId): void {
+    const token = this.tokens.get(id);
+    if (token === undefined) {
+      return;
+    }
+    const map = glyphTexture(emote);
+    for (let i = 0; i < 8; i += 1) {
+      const material = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.copy(token.group.position);
+      sprite.position.y += 0.55;
+      sprite.scale.setScalar(0.28);
+      this.group.add(sprite);
+      const angle = (i / 8) * Math.PI * 2;
+      this.flying.push({
+        sprite,
+        life: 0.85,
+        velocity: new THREE.Vector3(Math.cos(angle) * 1.5, 1.8, Math.sin(angle) * 1.5),
+      });
+    }
+  }
+
+  private stepGlyphs(dt: number): void {
+    for (let i = this.flying.length - 1; i >= 0; i -= 1) {
+      const glyph = this.flying[i];
+      if (glyph === undefined) {
+        continue;
+      }
+      glyph.life -= dt;
+      glyph.sprite.position.addScaledVector(glyph.velocity, dt);
+      glyph.velocity.y -= dt * 2.2;
+      const material = glyph.sprite.material;
+      material.opacity = Math.max(glyph.life, 0);
+      if (glyph.life <= 0) {
+        this.group.remove(glyph.sprite);
+        material.dispose();
+        this.flying.splice(i, 1);
+      }
+    }
   }
 
   private create(player: TokenPlayer): Token {

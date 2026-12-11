@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Burst, damp, glowMaterial, makeTable, metalMaterial, TokenRing } from '../kit';
 import { COLORS } from '../palette';
 import type { StageFrame } from '../types';
-import { BaseScene, seatedPlayers } from './common';
+import { BaseScene, drumSpin, playEmotes, seatedPlayers } from './common';
 
 interface ArcadeButton {
   group: THREE.Group;
@@ -78,6 +78,7 @@ export class RedBlueScene extends BaseScene {
     const { dt, time, reduced, snap, hints } = frame;
     const players = seatedPlayers(frame);
     this.ring.sync(players, dt, time, reduced);
+    playEmotes(this.ring, frame);
 
     const choice = this.showingResults(frame) ? null : snap.myMove ?? hints.selection;
     this.red.press = damp(this.red.press, choice === 'RED' ? 1 : 0, 14, dt);
@@ -101,7 +102,7 @@ export class RedBlueScene extends BaseScene {
 
     this.shieldAmount = damp(this.shieldAmount, this.shieldTarget, 5, dt);
     this.shield.scale.setScalar(Math.max(this.shieldAmount, 0.001));
-    this.shield.rotation.y += reduced ? 0 : dt * 0.2;
+    this.shield.rotation.y += reduced ? 0 : dt * 0.2 * drumSpin(frame);
     this.shards.update(dt);
     this.sparks.update(dt);
   }

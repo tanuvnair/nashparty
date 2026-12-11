@@ -10,7 +10,8 @@ export type Cue =
   | 'win'
   | 'lose'
   | 'boom'
-  | 'coin';
+  | 'coin'
+  | 'riser';
 
 function vibrate(pattern: number | number[]): void {
   if ('vibrate' in navigator) {
@@ -50,6 +51,9 @@ export function cue(name: Cue): void {
       break;
     case 'coin':
       sfx.coin();
+      break;
+    case 'riser':
+      sfx.riser();
       break;
   }
 }

@@ -20,6 +20,8 @@ import type {
 
 import type {
   CommitPayload,
+  DraftPayload,
+  EmotePayload,
   GripPayload,
   JabPayload,
   MatchState,
@@ -127,6 +129,8 @@ export interface Session {
   pass: MessageAction<PassPayload>;
   grip: MessageAction<GripPayload>;
   jab: MessageAction<JabPayload>;
+  emote: MessageAction<EmotePayload>;
+  draft: MessageAction<DraftPayload>;
   onError: (handler: (error: RoomError) => void) => () => void;
   leave: () => Promise<void>;
 }
@@ -172,6 +176,8 @@ export async function openSession(options: OpenOptions): Promise<Session> {
   const pass = room.makeAction<PassPayload>('pass');
   const grip = room.makeAction<GripPayload>('grip');
   const jab = room.makeAction<JabPayload>('jab');
+  const emote = room.makeAction<EmotePayload>('emote');
+  const draft = room.makeAction<DraftPayload>('draft');
 
   return {
     room,
@@ -188,6 +194,8 @@ export async function openSession(options: OpenOptions): Promise<Session> {
     pass,
     grip,
     jab,
+    emote,
+    draft,
     onError: (handler) => room.onError(handler),
     leave: () => room.leave(),
   };

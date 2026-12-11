@@ -56,11 +56,14 @@ export function resolveDeadSwitch(input: ResolveInput): Outcome {
     } else if (grip.holding) {
       deltas[id] = 0;
       notes[id] = 'You were still holding. The round pays you nothing.';
-      stats[id] = { casualties: 1 };
+      stats[id] = { casualties: 1, longestHoldMs: grip.peakMs };
       clung += 1;
     } else {
       deltas[id] = grip.banked;
       notes[id] = grip.banked > 0 ? 'You let go in time.' : 'You let go before it was worth anything.';
+      if (grip.peakMs > 0) {
+        stats[id] = { longestHoldMs: grip.peakMs };
+      }
     }
   }
 

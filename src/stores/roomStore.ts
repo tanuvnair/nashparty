@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { activeParticipants } from '@/games/resolvers';
 import { loadDictionary } from '@/games/resolvers/categories';
 import {
+  planAddBots,
   planBegin,
   planGrip,
   planJab,
@@ -19,11 +20,15 @@ import {
   planReturnToLobby,
   planSetReadyPercent,
   planStartGame,
+  planStartGauntlet,
+  humansHaveLocked,
+  planSyncBots,
   planTick,
   type HostStep,
   type HostView,
   type LiveSecret,
 } from '@/network/host';
+import { pushEmote } from '@/stage/emoteBus';
 import { generateSalt, hashMove, verifyMove } from '@/network/crypto';
 import { generateRoomCode, openSession, type Session } from '@/network/p2p';
 import {
@@ -34,6 +39,7 @@ import {
 } from '@/stores/derive';
 import type {
   CommitPayload,
+  EmoteId,
   GameId,
   JabTrick,
   Ledger,
@@ -67,6 +73,8 @@ export interface RoomSnapshot {
   results: ResultsView | null;
   scores: Record<string, number>;
   ledger: Ledger;
+  /** Live bomb typing, keyed by player id. Not part of the match. */
+  drafts: Record<string, string>;
 }
 
 const IDLE: RoomSnapshot = {
@@ -88,6 +96,7 @@ const IDLE: RoomSnapshot = {
   results: null,
   scores: {},
   ledger: {},
+  drafts: {},
 };
 
 interface Secret {
@@ -112,6 +121,9 @@ let liveSecret: LiveSecret | null = null;
 let verifyCache = new Map<string, { key: string; ok: boolean }>();
 let busyVerifying = false;
 let lastError: string | null = null;
+let drafts: Record<string, string> = {};
+let draftRound = -1;
+let lastBotDraft = '';
 const listeners = new Set<() => void>();
 
 export function subscribe(listener: () => void): () => void {
@@ -215,6 +227,29 @@ function presentIds(s: Session): string[] {
   return [s.self.userId, ...Object.keys(s.room.getUsers())];
 }
 
+/** Humans plus bots, unless a guest has arrived and the round is over. */
+function planningIds(s: Session): string[] {
+  const humans = presentIds(s);
+  const match = s.match.get();
+  const guests = humans.filter((id) => id !== match.hostUserId);
+  const midRound = match.phase !== 'LOBBY' && match.phase !== 'RESULTS' && match.phase !== 'DRUM';
+  const includeBots = match.bots.length > 0 && (guests.length === 0 || midRound);
+  const botIds = includeBots ? match.bots.map((bot) => bot.id) : [];
+  return [...humans, ...botIds.filter((id) => !humans.includes(id))];
+}
+
+function noteDraft(round: number, userId: string, text: string): void {
+  const match = session?.match.get();
+  if (match === undefined || round !== match.round) {
+    return;
+  }
+  if (draftRound !== round) {
+    drafts = {};
+    draftRound = round;
+  }
+  drafts = { ...drafts, [userId]: text.slice(0, 24) };
+}
+
 function definedEntries<T>(all: Readonly<Record<string, T | null>>): Record<string, T> {
   const result: Record<string, T> = {};
   for (const [id, value] of Object.entries(all)) {
@@ -243,8 +278,22 @@ function buildSnapshot(s: Session, status: RoomStatus, error: string | null): Ro
       hue: profile?.hue ?? hueFor(id),
       isHost: id === s.hostId,
       isSelf: id === s.self.userId,
+      isBot: false,
     };
   });
+  for (const bot of match.bots) {
+    if (players.some((player) => player.id === bot.id)) {
+      continue;
+    }
+    players.push({
+      id: bot.id,
+      name: bot.name,
+      hue: bot.hue,
+      isHost: false,
+      isSelf: false,
+      isBot: true,
+    });
+  }
 
   const commits = Object.fromEntries(
     Object.entries(definedEntries(s.commit.getAll())).filter(
@@ -295,6 +344,7 @@ function buildSnapshot(s: Session, status: RoomStatus, error: string | null): Ro
     results,
     scores: cumulativeScores(match, results),
     ledger: cumulativeLedger(match, results),
+    drafts: draftRound === match.round ? drafts : {},
   };
 }
 
@@ -351,12 +401,13 @@ function hostView(s: Session): HostView {
   const view = buildSnapshot(s, 'ready', null);
   return {
     match,
-    presentIds: presentIds(s),
+    presentIds: planningIds(s),
     commits: view.commits,
     reveals: view.reveals,
     verified: view.verified,
     now: Date.now(),
     secret: liveSecret,
+    reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
 }
 
@@ -379,18 +430,43 @@ function scheduleHostTick(): void {
   }, 0);
 }
 
+function publishDraft(s: Session, draft: { userId: string; round: number; text: string }): void {
+  const key = `${draft.userId}:${draft.text}`;
+  if (key === lastBotDraft) {
+    return;
+  }
+  lastBotDraft = key;
+  noteDraft(draft.round, draft.userId, draft.text);
+  if (draft.userId !== s.self.userId) {
+    void s.draft.send({ round: draft.round, text: draft.text });
+  }
+}
+
 function hostTick(): void {
   const s = session;
   if (s === null || !s.isHost) {
     return;
   }
+  const synced = planSyncBots(s.match.get(), presentIds(s), Date.now());
+  if (synced !== null) {
+    void s.match.set(synced);
+    emit();
+  }
   for (let i = 0; i < 4; i += 1) {
+    const current = s.match.get();
     const step = planTick(hostView(s));
     if (step === null) {
       return;
     }
+    if (step.draft !== undefined) {
+      publishDraft(s, step.draft);
+    }
     if (step.secret !== undefined) {
       rememberSecret(step.secret, s.roomId);
+    }
+    if (step.match === current) {
+      emit();
+      return;
     }
     void s.match.set(step.match);
   }
@@ -417,9 +493,13 @@ function maybeReveal(): void {
     return;
   }
   const commits = definedEntries(s.commit.getAll());
-  const everyoneLocked = participants
-    .filter((id) => !match.forfeited.includes(id))
-    .every((id) => commits[id]?.round === match.round);
+  const everyoneLocked = humansHaveLocked(
+    participants,
+    match.forfeited,
+    match.bots.map((bot) => bot.id),
+    commits,
+    match.round,
+  );
   if (everyoneLocked) {
     void s.reveal.set({ round: secret.round, move: secret.move, salt: secret.salt });
   }
@@ -518,6 +598,13 @@ function bind(s: Session): void {
         emit();
       }
     }),
+    s.emote.onMessage((data, context) => {
+      pushEmote(context.userId, data.emote);
+    }),
+    s.draft.onMessage((data, context) => {
+      noteDraft(data.round, context.userId, data.text);
+      emit();
+    }),
     s.onError((error) => {
       const messages: Record<string, string> = {
         'room-full': 'This room is full.',
@@ -613,6 +700,8 @@ export async function leaveRoom(): Promise<void> {
   }
   secret = null;
   liveSecret = null;
+  drafts = {};
+  draftRound = -1;
   clockOffset = 0;
   if (s !== null) {
     sessionStorage.removeItem(secretKey(s.roomId));
@@ -663,13 +752,67 @@ export function updateName(name: string): void {
   }
 }
 
+/** Host: seat Chaos, Coward, and Greedy. */
+export function addBots(): boolean {
+  const s = session;
+  if (s === null || !s.isHost) {
+    return false;
+  }
+  const next = planAddBots(s.match.get(), Date.now());
+  if (next === null) {
+    return false;
+  }
+  void s.match.set(next);
+  emit();
+  return true;
+}
+
+/** Host: shuffle all five games and open the first. */
+export function startGauntlet(): boolean {
+  const s = session;
+  if (s === null || !s.isHost) {
+    return false;
+  }
+  const next = planStartGauntlet(s.match.get(), planningIds(s), Date.now());
+  if (next === null) {
+    return false;
+  }
+  rememberSecret(null, s.roomId);
+  void s.match.set(next);
+  emit();
+  scheduleHostTick();
+  return true;
+}
+
+/** Broadcast a reaction. The stage plays it from this player's pawn. */
+export function sendEmote(emote: EmoteId): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  pushEmote(s.self.userId, emote);
+  void s.emote.send({ emote });
+}
+
+/** Tell the room what the bomb holder is typing. Throttle at the call site. */
+export function sendDraft(text: string): void {
+  const s = session;
+  if (s === null) {
+    return;
+  }
+  const round = s.match.get().round;
+  noteDraft(round, s.self.userId, text);
+  void s.draft.send({ round, text: text.slice(0, 24) });
+  emit();
+}
+
 /** Host: open `game` on the ready screen. It begins once enough players are ready. */
 export function startGame(game: GameId): boolean {
   const s = session;
   if (s === null || !s.isHost) {
     return false;
   }
-  const next = planStartGame(s.match.get(), game, presentIds(s), Date.now());
+  const next = planStartGame(s.match.get(), game, planningIds(s), Date.now());
   if (next === null) {
     return false;
   }
@@ -703,7 +846,7 @@ export function beginNow(): boolean {
   if (s === null || !s.isHost) {
     return false;
   }
-  const started = planBegin(s.match.get(), presentIds(s), Date.now());
+  const started = planBegin(s.match.get(), planningIds(s), Date.now());
   if (started === null) {
     return false;
   }

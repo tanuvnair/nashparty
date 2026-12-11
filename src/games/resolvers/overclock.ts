@@ -15,6 +15,43 @@ export function reactorChunk(move: Move | null): number {
   return move === 1 || move === 5 || move === 10 ? move : REACTOR_FORFEIT;
 }
 
+export interface BurstStep {
+  id: string;
+  add: number;
+  total: number;
+  /** This add is the one that would pass the cap. */
+  crossed: boolean;
+  /** False once someone has already crossed, or for the crossing add itself. */
+  landed: boolean;
+}
+
+/** One burst, in shove order. Later adds do not land after a cross. */
+export function describeBurst(
+  order: readonly string[],
+  adds: Readonly<Record<string, number>>,
+  start: number,
+  cap: number | null,
+): BurstStep[] {
+  const steps: BurstStep[] = [];
+  let charge = start;
+  let blocked = false;
+  for (const id of order) {
+    const add = adds[id] ?? 0;
+    if (blocked) {
+      steps.push({ id, add, total: charge, crossed: false, landed: false });
+      continue;
+    }
+    if (cap !== null && charge + add > cap) {
+      steps.push({ id, add, total: charge, crossed: true, landed: false });
+      blocked = true;
+      continue;
+    }
+    charge += add;
+    steps.push({ id, add, total: charge, crossed: false, landed: true });
+  }
+  return steps;
+}
+
 export interface ReactorReplay {
   charge: number;
   banked: Record<string, number>;
@@ -63,7 +100,7 @@ export function resolveOverclock(input: ResolveInput): Outcome {
     } else if (id === replay.busted) {
       deltas[id] = 0;
       notes[id] = 'You pushed it over. Everything you farmed this round is gone.';
-      stats[id] = { casualties: 1 };
+      stats[id] = { casualties: 1, reactorBusts: 1 };
     } else {
       const banked = replay.banked[id] ?? 0;
       deltas[id] = banked;

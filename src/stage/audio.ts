@@ -132,4 +132,8 @@ export const sfx = {
     tone({ freq: 2400, duration: 0.05, type: 'square', gain: 0.04 });
     tone({ freq: 3200, duration: 0.09, type: 'square', gain: 0.035, delay: 0.04 });
   },
+  /** Rising tone for the drumroll before a result lands. */
+  riser(): void {
+    tone({ freq: 180, duration: 1.5, type: 'sawtooth', gain: 0.08, slideTo: 880 });
+  },
 };

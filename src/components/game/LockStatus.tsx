@@ -29,6 +29,10 @@ function stateOf(room: RoomSnapshot, id: string): LockState {
   if (match.forfeited.includes(id)) {
     return 'forfeited';
   }
+  // Bots have no commit channel. The host plays their seat.
+  if (match.bots.some((bot) => bot.id === id)) {
+    return match.phase === 'COMMIT' ? 'locked' : 'verified';
+  }
   if (match.phase === 'REVEAL') {
     if (room.reveals[id] === undefined) {
       return 'locked';

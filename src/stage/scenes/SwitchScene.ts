@@ -5,7 +5,7 @@ import { switchHeat } from '@/games/resolvers/deadSwitch';
 import { Burst, damp, makeTable, TokenRing } from '../kit';
 import { COLORS } from '../palette';
 import type { StageFrame } from '../types';
-import { BaseScene, seatedPlayers } from './common';
+import { BaseScene, drumSpin, playEmotes, seatedPlayers } from './common';
 
 const CALM = new THREE.Color(COLORS.cobalt);
 const HOT = new THREE.Color(COLORS.crimson);
@@ -47,6 +47,7 @@ export class SwitchScene extends BaseScene {
     const { dt, time, reduced, snap, hostNow } = frame;
     const live = snap.match.live?.kind === 'switch' ? snap.match.live : null;
     this.ring.sync(seatedPlayers(frame), dt, time, reduced);
+    playEmotes(this.ring, frame);
     const elapsed = live === null ? 0 : hostNow - live.startedAt;
     const holders = live === null ? 0 : Object.values(live.grips).filter((grip) => grip.holding).length;
     const target = snap.match.phase === 'RESULTS' ? 1 : switchHeat(elapsed);
@@ -72,7 +73,7 @@ export class SwitchScene extends BaseScene {
     const beat = reduced ? 1 : 1 + Math.sin(time * (3 + this.heat * 14)) * (0.03 + holders * 0.02);
     this.core.visible = !this.exploded;
     this.core.scale.setScalar((0.85 + this.heat * 0.35) * beat);
-    this.core.rotation.y += dt * (reduced ? 0 : 0.5 + this.heat);
+    this.core.rotation.y += dt * (reduced ? 0 : (0.5 + this.heat) * drumSpin(frame));
     this.material.emissiveIntensity = 0.5 + this.heat * 1.4;
     this.light.intensity = this.exploded ? damp(this.light.intensity, 0, 4, dt) : 10 + this.heat * 20;
     if (holders > 0 && this.heat > 0.4 && !reduced && snap.match.phase === 'TIMER') {

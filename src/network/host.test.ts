@@ -5,9 +5,17 @@ import { EMPTY_MATCH } from '@/types/game';
 
 import { exampleWord } from '@/games/resolvers/categories';
 
+import { BOTS } from '@/games/bots';
+import { GAME_IDS, type GameId } from '@/types/game';
+
 import {
   COMMIT_MS,
+  DRUM_MS,
+  DRUM_REDUCED_MS,
+  FINALE_INDEX,
+  RESULTS_BEAT_MS,
   REVEAL_MS,
+  planAddBots,
   planBegin,
   planGrip,
   planJab,
@@ -16,7 +24,10 @@ import {
   planReturnToLobby,
   planSetReadyPercent,
   planStartGame,
+  planStartGauntlet,
+  planSyncBots,
   planTick,
+  humansHaveLocked,
   readyNeeded,
   shuffle,
   type HostView,
@@ -194,8 +205,11 @@ describe('host planner', () => {
     };
     const verified = { a: true, b: true, c: true };
     const next = planTick(view(match, { reveals, verified }))?.match;
-    expect(next?.phase).toBe('RESULTS');
+    expect(next?.phase).toBe('DRUM');
     expect(next?.deltas).toEqual({ a: 10, b: 10, c: 0 });
+    const shown = planTick(view(next ?? match, { now: next?.endsAt ?? 0 }))?.match;
+    expect(shown?.phase).toBe('RESULTS');
+    expect(shown?.deltas).toEqual({ a: 10, b: 10, c: 0 });
   });
 
   it('treats a failed hash check as a forfeit', () => {
@@ -261,9 +275,11 @@ describe('host planner', () => {
     const boom = planTick(
       view(started.match, { secret: started.secret, now: started.secret.fuseEndsAt ?? 0 }),
     );
-    expect(boom?.match.phase).toBe('RESULTS');
+    expect(boom?.match.phase).toBe('DRUM');
     const holder = started.match.live?.kind === 'bomb' ? started.match.live.holder : '';
     expect(boom?.match.deltas?.[holder]).toBe(-18);
+    const shown = planTick(view(boom?.match ?? started.match, { now: boom?.match.endsAt ?? 0 }));
+    expect(shown?.match.phase).toBe('RESULTS');
   });
 
   it('banks a release and wipes whoever is still holding', () => {
@@ -304,7 +320,8 @@ describe('host planner', () => {
     const boom = planTick(
       view(jab ?? held, { secret: started.secret, now: started.secret.blowAt ?? 0 }),
     );
-    expect(boom?.match.phase).toBe('RESULTS');
+    expect(boom?.match.phase).toBe('DRUM');
+    expect(released.live.grips['a']?.peakMs).toBe(10_000);
     expect(boom?.match.deltas?.['a']).toBe(11);
     expect(boom?.match.deltas?.['b']).toBe(0);
   });
@@ -348,7 +365,166 @@ describe('host planner', () => {
         verified: { a: true, b: true, c: true },
       }),
     );
-    expect(settled?.match.phase).toBe('RESULTS');
+    expect(settled?.match.phase).toBe('DRUM');
     expect(settled?.match.deltas).toEqual({ b: 10, c: 10, a: 0 });
+    expect(settled?.match.live?.kind === 'reactor' ? settled.match.live.busted : null).toBe('a');
+  });
+});
+
+describe('bots', () => {
+  const withBots = () => planAddBots(LOBBY, 1_000) as MatchState;
+  const seats = () => ['a', ...BOTS.map((bot) => bot.id)];
+
+  it('lets a solo host open a game once the three bots are seated and ready', () => {
+    expect(planStartGame(LOBBY, 'red-blue', ['a'], 0)).toBeNull();
+    const open = planStartGame(withBots(), 'red-blue', seats(), 1_000);
+    expect(open?.phase).toBe('READY');
+    expect(open?.ready.slice().sort()).toEqual(seats().slice().sort());
+    const begun = planTick(view(open as MatchState, { presentIds: seats(), now: 1_100 }))?.match;
+    expect(begun?.phase).toBe('COMMIT');
+    expect(begun?.roster).toEqual(expect.arrayContaining(seats()));
+  });
+
+  it('drops bots in the lobby when a second human arrives, and keeps them mid-round', () => {
+    const lobby = withBots();
+    expect(planSyncBots(lobby, ['a'], 2_000)).toBeNull();
+    expect(planSyncBots(lobby, ['a', 'friend'], 2_000)?.bots).toEqual([]);
+    const playing = planStartGame(lobby, 'red-blue', seats(), 1_000) as MatchState;
+    expect(planSyncBots({ ...playing, phase: 'COMMIT' }, ['a', 'friend'], 2_000)).toBeNull();
+  });
+
+  it('types a draft that is not stored on the match, then passes', () => {
+    const lobby = withBots();
+    const ids = seats();
+    const open = planStartGame(lobby, 'pass-the-bomb', ids, 1_000) as MatchState;
+    const started = planTick(view(open, { presentIds: ids, now: 1_100, random: fixed }));
+    const match = started?.match;
+    if (match?.live?.kind !== 'bomb' || started?.secret === null || started === null) {
+      throw new Error('expected a bomb');
+    }
+    if (match.live.kind !== 'bomb') {
+      throw new Error('expected a bomb');
+    }
+    match.live.holder = 'bot-coward';
+    const early = planTick(view(match, { presentIds: ids, secret: started.secret, now: match.live.heldAt + 100 }));
+    expect(early?.match).toBe(match);
+    expect(early?.draft?.text.length).toBeGreaterThan(0);
+    expect(Object.hasOwn(early?.match ?? {}, 'draft')).toBe(false);
+    const later = planTick(
+      view(match, { presentIds: ids, secret: started.secret, now: match.live.heldAt + 3_000, random: fixed }),
+    );
+    expect(later?.match).not.toBe(match);
+    expect(later?.draft).toBeUndefined();
+  });
+});
+
+describe('gauntlet', () => {
+  it('shuffles each game in once and opens the first', () => {
+    const open = planStartGauntlet(LOBBY, PLAYERS, 1_000, fixed);
+    const queue = open?.gauntlet?.queue ?? [];
+    expect(queue).toHaveLength(5);
+    expect([...queue].sort()).toEqual([...GAME_IDS].sort());
+    expect(open?.game).toBe(queue[0]);
+    expect(open?.gauntlet?.index).toBe(0);
+    expect(open?.phase).toBe('READY');
+  });
+
+  it('advances after the results beat and doubles the finale', () => {
+    const queue = [...GAME_IDS] as GameId[];
+    const base = started('red-blue');
+    const drum: MatchState = {
+      ...base,
+      phase: 'DRUM',
+      endsAt: 2_000,
+      stamp: 1_000,
+      moves: { a: 'RED', b: 'RED', c: 'BLUE' },
+      deltas: { a: 10, b: 10, c: 0 },
+      gauntlet: { index: 0, queue },
+    };
+    const results = planTick(view(drum, { now: 2_000 }))?.match as MatchState;
+    expect(results.phase).toBe('RESULTS');
+    expect(planTick(view(results, { now: results.stamp + RESULTS_BEAT_MS - 1 }))).toBeNull();
+    const next = planTick(view(results, { now: results.stamp + RESULTS_BEAT_MS }))?.match;
+    expect(next?.gauntlet?.index).toBe(1);
+    expect(next?.game).toBe(queue[1]);
+    expect(next?.phase).toBe('READY');
+    expect(next?.scoresBefore).toEqual({ a: 10, b: 10, c: 0 });
+
+    const finale: MatchState = {
+      ...base,
+      phase: 'REVEAL',
+      endsAt: 20_000,
+      gauntlet: { index: FINALE_INDEX, queue },
+    };
+    const reveals: Record<string, RevealPayload> = {
+      a: { round: 1, move: 'RED', salt: 's' },
+      b: { round: 1, move: 'RED', salt: 's' },
+      c: { round: 1, move: 'BLUE', salt: 's' },
+    };
+    const scaled = planTick(view(finale, { reveals, verified: { a: true, b: true, c: true } }))?.match;
+    expect(scaled?.deltas).toEqual({ a: 20, b: 20, c: 0 });
+    const held = planTick(view({ ...finale, phase: 'RESULTS', stamp: 5_000, gauntlet: { index: FINALE_INDEX, queue } }, { now: 9_000 }));
+    expect(held).toBeNull();
+  });
+
+  it('shortens the drumroll when motion is reduced', () => {
+    const base = started('red-blue');
+    const match: MatchState = { ...base, phase: 'REVEAL', endsAt: 20_000 };
+    const reveals: Record<string, RevealPayload> = {
+      a: { round: 1, move: 'RED', salt: 's' },
+      b: { round: 1, move: 'RED', salt: 's' },
+      c: { round: 1, move: 'BLUE', salt: 's' },
+    };
+    const next = planTick(view(match, { reveals, verified: { a: true, b: true, c: true }, reduced: true, now: 3_000 }));
+    expect(next?.match.phase).toBe('DRUM');
+    expect(next?.match.endsAt).toBe(3_000 + DRUM_REDUCED_MS);
+    expect(DRUM_MS).toBe(1_500);
+  });
+});
+
+describe('humansHaveLocked', () => {
+  it('does not wait on bot seats', () => {
+    expect(humansHaveLocked(
+      ['ada', 'bot-chaos', 'bot-coward', 'bot-greedy'],
+      [],
+      ['bot-chaos', 'bot-coward', 'bot-greedy'],
+      { ada: { round: 1 } },
+      1,
+    )).toBe(true);
+  });
+
+  it('still waits for another person', () => {
+    expect(humansHaveLocked(
+      ['ada', 'bea', 'bot-chaos'],
+      [],
+      ['bot-chaos'],
+      { ada: { round: 1 } },
+      1,
+    )).toBe(false);
+  });
+});
+
+describe('overclock shove order', () => {
+  it('publishes an order before bids and shuffles a new one after a quiet burst', () => {
+    const started = begun('overclock', () => 0);
+    if (started.secret === null || started.match.live?.kind !== 'reactor') {
+      throw new Error('expected a reactor');
+    }
+    const first = started.match.live.order;
+    expect(first).toEqual(started.match.roster);
+    expect(new Set(first)).toEqual(new Set(PLAYERS));
+    const reveal = planTick(view(started.match, { secret: started.secret, now: started.match.endsAt ?? 0 }));
+    const settled = planTick(
+      view(reveal?.match ?? started.match, {
+        secret: started.secret,
+        now: reveal?.match.endsAt ?? 0,
+      }),
+    );
+    if (settled?.match.live?.kind !== 'reactor') {
+      throw new Error('expected another burst');
+    }
+    expect(settled.match.phase).toBe('COMMIT');
+    expect(settled.match.live.order).not.toEqual(first);
+    expect([...settled.match.live.order].sort()).toEqual([...PLAYERS].sort());
   });
 });

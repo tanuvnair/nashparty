@@ -5,6 +5,7 @@
  */
 
 import { resolveGame } from '@/games/resolvers';
+import { mergeLedger, pointScale, scaleDeltas } from '@/network/host';
 import type {
   Ledger,
   MatchState,
@@ -52,8 +53,11 @@ export function deriveResults(
     const hostMove = match.moves?.[id] ?? null;
     const reveal = reveals[id];
     const hasFreshReveal = reveal !== undefined && reveal.round === match.round;
+    const bot = match.bots.some((seat) => seat.id === id);
 
-    if (match.forfeited.includes(id)) {
+    if (bot) {
+      moves[id] = hostMove;
+    } else if (match.forfeited.includes(id)) {
       moves[id] = null;
     } else if (hasFreshReveal && verified[id] === true) {
       moves[id] = reveal.move;
@@ -69,11 +73,15 @@ export function deriveResults(
     }
   }
 
-  const outcome = resolveGame(match.game, {
+  const raw = resolveGame(match.game, {
     roster: match.roster,
     moves,
     live: match.live,
   });
+  const outcome: Outcome = {
+    ...raw,
+    deltas: scaleDeltas(raw.deltas, pointScale(match)),
+  };
 
   const disputed =
     match.deltas === null || !sameDeltas(match.roster, outcome.deltas, match.deltas);
@@ -100,16 +108,8 @@ export function cumulativeLedger(
   match: MatchState,
   results: ResultsView | null,
 ): Ledger {
-  const ledger: Ledger = {};
-  for (const [id, entry] of Object.entries(match.ledgerBefore)) {
-    ledger[id] = { ...entry };
+  if (results === null) {
+    return mergeLedger(match.ledgerBefore, {});
   }
-  if (results !== null) {
-    for (const [id, inc] of Object.entries(results.outcome.stats)) {
-      const entry = ledger[id] ?? { casualties: 0 };
-      entry.casualties += inc.casualties ?? 0;
-      ledger[id] = entry;
-    }
-  }
-  return ledger;
+  return mergeLedger(match.ledgerBefore, results.outcome.stats);
 }

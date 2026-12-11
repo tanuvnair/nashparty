@@ -19,7 +19,38 @@ export type Phase =
   | 'COMMIT'
   | 'REVEAL'
   | 'TIMER'
+  | 'DRUM'
   | 'RESULTS';
+
+export type BotStyle = 'chaos' | 'coward' | 'greedy';
+
+/** A host-simulated seat. Not a WebRTC peer. */
+export interface BotSeat {
+  id: string;
+  name: string;
+  hue: number;
+  style: BotStyle;
+}
+
+/** Five games, played in order. Index 4 is the 2x finale. */
+export interface Gauntlet {
+  index: number;
+  queue: GameId[];
+}
+
+export const EMOTE_IDS = ['skull', 'clown', 'fire', 'eyes'] as const;
+
+export type EmoteId = (typeof EMOTE_IDS)[number];
+
+export interface EmotePayload {
+  emote: EmoteId;
+}
+
+/** Live typing. Ephemeral. Never stored on the match. */
+export interface DraftPayload {
+  round: number;
+  text: string;
+}
 
 /** Profile published by each player through `makeUserState('profile')`. */
 export interface Profile {
@@ -35,6 +66,7 @@ export interface Player {
   hue: number;
   isHost: boolean;
   isSelf: boolean;
+  isBot: boolean;
 }
 
 /** Phase 1 payload: only the hash of the move leaves the device. */
@@ -95,6 +127,8 @@ export interface SwitchGrip {
   /** Host clock when the current hold started. 0 when released. */
   since: number;
   banked: number;
+  /** Longest single hold this round, in milliseconds. Kept after release. */
+  peakMs: number;
 }
 
 export interface SwitchJab {
@@ -125,6 +159,8 @@ export interface ReactorLive {
   banked: Record<string, number>;
   burst: number;
   dumps: ReactorDump[];
+  /** Shove order for the burst in progress. Shuffled again every burst. */
+  order: string[];
   /** Hidden until the core trips, then published so every phone can check the math. */
   cap: number | null;
   busted: string | null;
@@ -135,6 +171,12 @@ export type LiveState = BombLive | SwitchLive | ReactorLive;
 export interface LedgerEntry {
   /** Times this player lost something to another player or to the room. */
   casualties: number;
+  /** Red or Blue rounds where this player locked Red. */
+  redPicks: number;
+  /** Overclock rounds where this player tripped the core. */
+  reactorBusts: number;
+  /** Longest single Dead Man's Switch hold, in milliseconds. */
+  longestHoldMs: number;
 }
 
 export type Ledger = Record<string, LedgerEntry>;
@@ -154,6 +196,10 @@ export interface MatchState {
    * Set by the host in the lobby and kept between games.
    */
   readyPercent: number;
+  /** Host-simulated seats. Empty when the table is only people. */
+  bots: BotSeat[];
+  /** Set for a 5-round gauntlet. Null for a single game. */
+  gauntlet: Gauntlet | null;
   /** Players who have marked themselves ready while the phase is READY. */
   ready: string[];
   /** Cumulative scores before the current game was played. */
@@ -183,6 +229,8 @@ export const EMPTY_MATCH: MatchState = {
   game: null,
   roster: [],
   readyPercent: DEFAULT_READY_PERCENT,
+  bots: [],
+  gauntlet: null,
   ready: [],
   scoresBefore: {},
   ledgerBefore: {},
@@ -212,11 +260,16 @@ export interface Outcome {
   stats: Record<string, Partial<LedgerEntry>>;
 }
 
+export type GameTag = 'PANIC' | 'BLUFF' | 'GREED';
+
 export interface GameMeta {
   id: GameId;
   title: string;
   /** One or two plain sentences on the picker. Enough to choose, not the whole rule. */
   blurb: string;
+  /** Four to six words on the picker, beside `tag`. */
+  hook: string;
+  tag: GameTag;
   /** Three short steps shown on the ready screen before every game. */
   steps: readonly [string, string, string];
   mode: 'commit' | 'bomb' | 'switch' | 'reactor';

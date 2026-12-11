@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { BurstWalk } from '@/components/game/BurstWalk';
 import { LockStatus } from '@/components/game/LockStatus';
 import { GameFrame, type GameViewProps } from '@/components/game/GameFrame';
 import { Button } from '@/components/ui/button';
@@ -79,6 +80,7 @@ export function Overclock({ room }: GameViewProps) {
             <p className="font-mono text-6xl font-semibold tabular-nums text-glow-gold">{live.charge}</p>
             <p className="text-sm text-muted-foreground">in the core</p>
           </div>
+          <BurstWalk room={room} />
           {deciding ? (
             <>
               <p className="flex flex-wrap items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">

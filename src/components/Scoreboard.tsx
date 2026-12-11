@@ -1,5 +1,7 @@
 import { RotateCcwIcon, DoorOpenIcon } from 'lucide-react';
 
+import { BurstWalk } from '@/components/game/BurstWalk';
+import { EmoteBar } from '@/components/EmoteBar';
 import { Flip } from '@/components/Spring';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShareReceiptButton } from '@/components/ShareReceiptButton';
@@ -24,6 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { GAME_META } from '@/games/resolvers';
+import { awardTitles } from '@/games/superlatives';
 import { useKey } from '@/hooks/useKey';
 import { nameOf, signed } from '@/lib/format';
 import { rematch, returnToLobby, type RoomSnapshot } from '@/stores/roomStore';
@@ -44,7 +47,7 @@ function describeMove(move: Move | null | undefined): string {
 /** Round breakdown plus the cumulative leaderboard. */
 export function Scoreboard({ room }: { room: RoomSnapshot }) {
   const { match, results } = room;
-  const showing = results !== null && match.game !== null && room.isHost;
+  const showing = results !== null && match.game !== null && room.isHost && match.gauntlet === null;
   useKey('r', rematch, showing);
   useKey('Escape', returnToLobby, showing);
   if (results === null || match.game === null) {
@@ -53,6 +56,9 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
   const { outcome, moves } = results;
   const meta = GAME_META[match.game];
   const showMoves = meta.mode === 'commit';
+  const gauntlet = match.gauntlet;
+  const finale = gauntlet !== null && gauntlet.index === 4;
+  const titles = finale ? awardTitles(room.ledger) : [];
 
   const rows = match.roster
     .map((id) => ({
@@ -62,12 +68,17 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
       total: room.scores[id] ?? 0,
     }))
     .sort((a, b) => b.delta - a.delta || b.total - a.total);
+  const podium = [...rows].sort((a, b) => b.total - a.total).slice(0, 3);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{outcome.headline}</CardTitle>
-        <CardDescription>{meta.title}</CardDescription>
+        <CardDescription>
+          {meta.title}
+          {gauntlet !== null && finale && ' · Finale · 2× points'}
+          {gauntlet !== null && !finale && ` · Round ${gauntlet.index + 1} of 5`}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {results.tampered.length > 0 && (
@@ -131,11 +142,43 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
           </TableBody>
         </Table>
 
+        {finale && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium">Podium</p>
+            <ol className="flex flex-col gap-1">
+              {podium.map((row, index) => (
+                <li key={row.id} className="flex items-center justify-between text-sm">
+                  <span>
+                    {index + 1}. {nameOf(room.players, row.id)}
+                  </span>
+                  <span className="font-mono tabular-nums">{row.total}</span>
+                </li>
+              ))}
+            </ol>
+            {titles.length > 0 && (
+              <ul className="flex flex-col gap-1">
+                {titles.map((title) => (
+                  <li key={title.id} className="text-sm">
+                    <span className="font-semibold">{title.title}</span>
+                    <span className="text-muted-foreground"> · {nameOf(room.players, title.playerId)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <BurstWalk room={room} />
+
         {outcome.notes[room.selfId] !== undefined && (
           <p className="text-sm text-muted-foreground">{outcome.notes[room.selfId]}</p>
         )}
 
-        {!room.isHost && (
+        {gauntlet !== null && !finale && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            Next round is starting.
+          </p>
+        )}
+        {!room.isHost && gauntlet === null && (
           <p
             role="status"
             className="animate-pulse-soft text-center text-sm text-muted-foreground"
@@ -145,7 +188,7 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
         )}
       </CardContent>
       <CardFooter>
-        {room.isHost ? (
+        {room.isHost && gauntlet === null ? (
           <>
             <Button
               aria-keyshortcuts="R"
@@ -163,9 +206,16 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
               <Kbd>Esc</Kbd>
             </Button>
           </>
+        ) : room.isHost ? (
+          <Button aria-keyshortcuts="Escape" variant="secondary" onClick={returnToLobby}>
+            <DoorOpenIcon data-icon="inline-start" />
+            Back to lobby
+            <Kbd>Esc</Kbd>
+          </Button>
         ) : null}
         <ShareReceiptButton room={room} />
       </CardFooter>
+      <EmoteBar />
     </Card>
   );
 }

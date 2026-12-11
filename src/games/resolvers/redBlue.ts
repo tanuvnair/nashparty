@@ -18,6 +18,7 @@ export function resolveRedBlue(input: ResolveInput): Outcome {
     if (move === 'RED') {
       deltas[id] = RED_POINTS;
       notes[id] = 'Red. You walk with 10.';
+      stats[id] = { redPicks: 1 };
     } else if (move === 'BLUE' && blueHolds) {
       deltas[id] = BLUE_POINTS;
       notes[id] = 'Blue, and the room actually backed you.';

@@ -8,7 +8,7 @@ import { judgeWord, mightBeValidLater } from '@/games/resolvers/categories';
 import { bombHeat } from '@/games/resolvers/passTheBomb';
 import { nameOf } from '@/lib/format';
 import { tensionBeat } from '@/stage/feedback';
-import { getHostNow, passBomb } from '@/stores/roomStore';
+import { getHostNow, passBomb, sendDraft } from '@/stores/roomStore';
 
 export function PassTheBomb({ room }: GameViewProps) {
   const live = room.match.live?.kind === 'bomb' ? room.match.live : null;
@@ -19,6 +19,18 @@ export function PassTheBomb({ room }: GameViewProps) {
   const holding = live !== null && live.holder === room.selfId;
   const holderName = live === null ? 'Someone' : nameOf(room.players, live.holder);
   const reason = dirty ? localReason : (holding ? live?.reject?.reason ?? localReason : localReason);
+
+  useEffect(() => {
+    if (!holding) {
+      return undefined;
+    }
+    const handle = window.setTimeout(() => {
+      sendDraft(word);
+    }, 100);
+    return () => {
+      window.clearTimeout(handle);
+    };
+  }, [holding, word]);
 
   useEffect(() => {
     if (live === null) {
@@ -103,9 +115,16 @@ export function PassTheBomb({ room }: GameViewProps) {
               </Button>
             </form>
           ) : (
-            <p className="text-center text-sm text-muted-foreground text-balance">
-              {holderName} is holding it. Yell something useful.
-            </p>
+            <div className="flex flex-col gap-2">
+              <p className="text-center text-sm text-muted-foreground text-balance">
+                {holderName} is holding it. Yell something useful.
+              </p>
+              {room.drafts[live.holder] !== undefined && room.drafts[live.holder] !== '' && (
+                <p className="text-center font-mono text-2xl" aria-live="polite">
+                  {room.drafts[live.holder]}
+                </p>
+              )}
+            </div>
           )}
           {live.used.length > 0 && (
             <p className="text-sm text-muted-foreground">

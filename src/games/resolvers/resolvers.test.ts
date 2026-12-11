@@ -11,7 +11,7 @@ import {
   mightBeValidLater,
 } from './categories';
 import { resolveDeadSwitch, switchMultiplier, switchPoints } from './deadSwitch';
-import { replayReactor, resolveOverclock } from './overclock';
+import { describeBurst, replayReactor, resolveOverclock } from './overclock';
 import { resolvePassTheBomb } from './passTheBomb';
 import { resolveGuessTwoThirds } from './guessTwoThirds';
 import { resolveRedBlue } from './redBlue';
@@ -148,8 +148,8 @@ describe('dead man\'s switch', () => {
             deal: 1,
             startedAt: 0,
             grips: {
-              a: { holding: true, since: 0, banked: 20 },
-              b: { holding: false, since: 0, banked: 12 },
+              a: { holding: true, since: 0, banked: 20, peakMs: 4_000 },
+              b: { holding: false, since: 0, banked: 12, peakMs: 3_000 },
             },
             jab: null,
           },
@@ -180,6 +180,7 @@ describe('overclock', () => {
             banked: replay.banked,
             burst: 1,
             dumps: [{ order: ['a', 'b', 'c'], adds: { a: 5, b: 5, c: 10 } }],
+            order: ['a', 'b', 'c'],
             cap: 9,
             busted: 'b',
           },
@@ -187,5 +188,13 @@ describe('overclock', () => {
       ),
     );
     expect(out.deltas).toEqual({ a: 5, b: 0, c: 0 });
+  });
+
+  it('names the crossing add and drops everyone after it', () => {
+    const steps = describeBurst(['a', 'b', 'c'], { a: 5, b: 5, c: 10 }, 0, 9);
+    expect(steps.map((step) => step.id)).toEqual(['a', 'b', 'c']);
+    expect(steps[1]?.crossed).toBe(true);
+    expect(steps[2]?.landed).toBe(false);
+    expect(steps[0]?.total).toBe(5);
   });
 });

@@ -2,6 +2,7 @@ import { CopyIcon, LogOutIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import type { GameViewProps } from '@/components/game/GameFrame';
+import { Drumroll } from '@/components/Drumroll';
 import { copyInvite, Lobby } from '@/components/Lobby';
 import { NameGate } from '@/components/NameGate';
 import { ReadyScreen } from '@/components/ReadyScreen';
@@ -52,7 +53,9 @@ function useRoomCues(room: RoomSnapshot): void {
     lastKey.current = key;
     setSelection(null);
 
-    if (match.phase === 'REVEAL') {
+    if (match.phase === 'DRUM') {
+      cue('riser');
+    } else if (match.phase === 'REVEAL') {
       cue('reveal');
     } else if (match.phase === 'RESULTS' && results !== null) {
       if (
@@ -82,6 +85,10 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
 
   if (match.phase === 'READY') {
     return <ReadyScreen room={room} />;
+  }
+
+  if (match.phase === 'DRUM') {
+    return <Drumroll room={room} />;
   }
 
   const GameView = GAME_VIEWS[match.game];
@@ -181,6 +188,11 @@ function RoomShell() {
         {!inLobby && (
           <Badge variant="gold">
             <span className="font-mono tabular-nums tracking-wide">{formatRoomCode(room.code)}</span>
+          </Badge>
+        )}
+        {room.match.gauntlet !== null && (
+          <Badge variant="secondary">
+            Round {room.match.gauntlet.index + 1} of 5
           </Badge>
         )}
         {!inLobby && (

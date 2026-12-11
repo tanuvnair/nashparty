@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { damp, glowMaterial, makeTable, metalMaterial, TokenRing } from '../kit';
 import { COLORS } from '../palette';
 import type { StageFrame } from '../types';
-import { BaseScene, seatedPlayers } from './common';
+import { BaseScene, drumSpin, playEmotes, seatedPlayers } from './common';
 
 interface Orbiter {
   mesh: THREE.Mesh;
@@ -15,7 +15,7 @@ interface Orbiter {
 
 /** Home and lobby: a glowing table, a token per player, and orbiting solids. */
 export class HomeScene extends BaseScene {
-  readonly camera = { position: [0, 3.6, 8.6], target: [0, 0.7, 0] } as const;
+  readonly camera = { position: [0, 5.1, 11.4], target: [0, 1.7, 0] } as const;
   private readonly ring = new TokenRing(2.4);
   private readonly core: THREE.Mesh;
   private readonly orbiters: Orbiter[] = [];
@@ -76,8 +76,10 @@ export class HomeScene extends BaseScene {
     const { dt, time, reduced } = frame;
     const t = reduced ? 0 : time;
     this.ring.sync(seatedPlayers(frame), dt, time, reduced);
-    this.core.rotation.y = t * 0.35;
-    this.core.rotation.x = t * 0.18;
+    playEmotes(this.ring, frame);
+    const spin = drumSpin(frame);
+    this.core.rotation.y = t * 0.35 * spin;
+    this.core.rotation.x = t * 0.18 * spin;
     this.core.position.y = 1.15 + (reduced ? 0 : Math.sin(time * 0.9) * 0.08);
     for (const orbiter of this.orbiters) {
       const angle = t * orbiter.speed + orbiter.phase;

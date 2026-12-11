@@ -2,6 +2,7 @@ import type * as THREE from 'three/webgpu';
 
 import type { RoomSnapshot } from '@/stores/roomStore';
 
+import type { EmoteEvent } from './emoteBus';
 import type { StageHints } from './hints';
 
 /** Everything a scene may read each frame. Nothing here causes a React render. */
@@ -15,6 +16,7 @@ export interface StageFrame {
   time: number;
   hints: StageHints;
   reduced: boolean;
+  emotes: readonly EmoteEvent[];
 }
 
 /** Services the stage offers to scenes. */

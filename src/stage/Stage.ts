@@ -11,6 +11,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { getHostNow, getSnapshot } from '@/stores/roomStore';
 import type { GameId } from '@/types/game';
 
+import { drainEmotes } from './emoteBus';
 import { hints } from './hints';
 import { COLORS } from './palette';
 import { BombScene } from './scenes/BombScene';
@@ -73,6 +74,7 @@ export class Stage {
   private sampled = 0;
   private running = false;
   private disposed = false;
+  private lastPhase = '';
 
   private constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -219,6 +221,11 @@ export class Stage {
     const activeId = sceneIdFor(snap.match.game, snap.match.phase);
     this.slotFor(activeId);
 
+    if (snap.match.phase === 'RESULTS' && this.lastPhase !== 'RESULTS' && !this.context.reduced) {
+      this.context.shake(0.55);
+    }
+    this.lastPhase = snap.match.phase;
+    const emotes = drainEmotes();
     const frame: StageFrame = {
       snap,
       hostNow: getHostNow(),
@@ -226,6 +233,7 @@ export class Stage {
       time: this.elapsed,
       hints,
       reduced: this.context.reduced,
+      emotes: [],
     };
 
     const fadeSpeed = this.context.reduced ? 12 : 2.4;
@@ -239,7 +247,7 @@ export class Stage {
       }
       const eased = slot.mix * slot.mix * (3 - 2 * slot.mix);
       slot.scene.group.scale.setScalar(Math.max(eased, 0.001));
-      slot.scene.update(frame);
+      slot.scene.update(id === activeId ? { ...frame, emotes } : frame);
     }
 
     this.dust.update(this.elapsed, this.context.reduced);
