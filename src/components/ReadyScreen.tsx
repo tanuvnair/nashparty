@@ -58,98 +58,100 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
       : 'Everyone we need is ready. Starting.';
 
   return (
-    <Card className="overflow-visible">
-      <CardHeader>
-        <CardTitle>{meta.title}</CardTitle>
-        <CardDescription>Read how it works, then tap ready. The clock starts after.</CardDescription>
-        <CardAction>
-          <Badge variant="gold">Get ready</Badge>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <ol className="flex flex-col gap-3">
-          {meta.steps.map((step, index) => (
-            <li key={step} className="flex items-start gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs tabular-nums">
-                {index + 1}
-              </span>
-              <p className="text-base text-pretty">{step}</p>
-            </li>
-          ))}
-        </ol>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Card className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <CardHeader>
+            <CardTitle>{meta.title}</CardTitle>
+            <CardDescription>Read how it works, then tap ready. The clock starts after.</CardDescription>
+            <CardAction>
+              <Badge variant="gold">Get ready</Badge>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <ol className="flex flex-col gap-3">
+              {meta.steps.map((step, index) => (
+                <li key={step} className="flex items-start gap-3">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs tabular-nums">
+                    {index + 1}
+                  </span>
+                  <p className="text-base text-pretty">{step}</p>
+                </li>
+              ))}
+            </ol>
 
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <Progress
-              aria-label="How many players are ready"
-              value={present === 0 ? 0 : (readyCount / present) * 100}
-            />
-            <span className="font-mono text-sm tabular-nums text-muted-foreground">
-              {readyCount}/{present}
-            </span>
-          </div>
-          <p role="status" className="text-sm text-muted-foreground">
-            {status} Starts at {match.readyPercent}% ready ({needed} of {present}).
-          </p>
-          <ul className="flex flex-col gap-2">
-            {room.players.map((player) => (
-              <li key={player.id} className="flex items-center gap-3">
-                <PlayerAvatar player={player} size="sm" />
-                <span className="flex-1 truncate text-sm">
-                  {player.name}
-                  {player.isSelf && <span className="text-muted-foreground"> (you)</span>}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <Progress
+                  aria-label="How many players are ready"
+                  value={present === 0 ? 0 : (readyCount / present) * 100}
+                />
+                <span className="font-mono text-sm tabular-nums text-muted-foreground">
+                  {readyCount}/{present}
                 </span>
-                <Badge variant={readyIds.has(player.id) ? 'gold' : 'secondary'}>
-                  {readyIds.has(player.id) ? 'Ready' : 'Not ready'}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+              </div>
+              <p role="status" className="text-sm text-muted-foreground">
+                {status} Starts at {match.readyPercent}% ready ({needed} of {present}).
+              </p>
+              <ul className="flex flex-col gap-2">
+                {room.players.map((player) => (
+                  <li key={player.id} className="flex items-center gap-3">
+                    <PlayerAvatar player={player} size="sm" />
+                    <span className="flex-1 truncate text-sm">
+                      {player.name}
+                      {player.isSelf && <span className="text-muted-foreground"> (you)</span>}
+                    </span>
+                    <Badge variant={readyIds.has(player.id) ? 'gold' : 'secondary'}>
+                      {readyIds.has(player.id) ? 'Ready' : 'Not ready'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
         </div>
-      </CardContent>
-      <div className="sticky bottom-0 z-10 overflow-hidden rounded-b-xl bg-card">
-        <CardFooter>
-        <Button
-          size="lg"
-          className="flex-1"
-          variant={iAmReady ? 'outline' : 'default'}
-          aria-pressed={iAmReady}
-          aria-keyshortcuts="Enter"
-          onClick={toggle}
-        >
-          {iAmReady ? (
-            'I am not ready'
-          ) : (
+        <CardFooter className="shrink-0">
+          <Button
+            size="lg"
+            className="flex-1"
+            variant={iAmReady ? 'outline' : 'default'}
+            aria-pressed={iAmReady}
+            aria-keyshortcuts="Enter"
+            onClick={toggle}
+          >
+            {iAmReady ? (
+              'I am not ready'
+            ) : (
+              <>
+                <CheckIcon data-icon="inline-start" />
+                I am ready
+              </>
+            )}
+            <Kbd>Enter</Kbd>
+          </Button>
+          {room.isHost && (
             <>
-              <CheckIcon data-icon="inline-start" />
-              I am ready
+              <Button
+                variant="secondary"
+                aria-keyshortcuts="S"
+                disabled={!enoughPlayers}
+                onClick={() => {
+                  beginNow();
+                }}
+              >
+                <PlayIcon data-icon="inline-start" />
+                Start now
+                <Kbd>S</Kbd>
+              </Button>
+              <Button variant="ghost" aria-keyshortcuts="Escape" onClick={returnToLobby}>
+                <ArrowLeftIcon data-icon="inline-start" />
+                Back
+                <Kbd>Esc</Kbd>
+              </Button>
             </>
           )}
-          <Kbd>Enter</Kbd>
-        </Button>
-        {room.isHost && (
-          <>
-            <Button
-              variant="secondary"
-              aria-keyshortcuts="S"
-              disabled={!enoughPlayers}
-              onClick={() => {
-                beginNow();
-              }}
-            >
-              <PlayIcon data-icon="inline-start" />
-              Start now
-              <Kbd>S</Kbd>
-            </Button>
-            <Button variant="ghost" aria-keyshortcuts="Escape" onClick={returnToLobby}>
-              <ArrowLeftIcon data-icon="inline-start" />
-              Back
-              <Kbd>Esc</Kbd>
-            </Button>
-          </>
-        )}
         </CardFooter>
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

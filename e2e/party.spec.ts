@@ -63,9 +63,9 @@ test('a solo visitor can seat bots and finish Red or Blue', async ({ page }) => 
   await expect(page.getByText('Chaos Bot')).toHaveCount(0);
   await expect(page.getByText('Needs 2 people')).toHaveCount(5);
   await addBots(page);
-  await press(page.getByRole('button', { name: 'Send Skull' }));
   await press(page.getByRole('button', { name: 'Open room chat' }));
   const chat = page.getByRole('dialog', { name: 'Room chat' });
+  await press(chat.getByRole('button', { name: 'Send Skull' }));
   await expect(chat.getByRole('log', { name: 'Messages' }).getByText('💀')).toBeVisible();
   await chat.getByRole('textbox', { name: 'Message' }).fill('nice try');
   await press(chat.getByRole('button', { name: 'Send message' }));
@@ -79,7 +79,7 @@ test('a solo visitor can seat bots and finish Red or Blue', async ({ page }) => 
   await expect(page.getByRole('heading', { name: /of 4 went for it/ })).toBeVisible({
     timeout: 40_000,
   });
-  await expect(page.getByRole('button', { name: 'Send Fire' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open room chat' })).toBeVisible();
 });
 
 test('the gauntlet opens on round 1 and continues into round 2', async ({ page }) => {

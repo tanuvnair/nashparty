@@ -1,6 +1,5 @@
-import { cn } from 'cn';
-import { MessageCircleIcon, SendIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { SendIcon, XIcon } from 'lucide-react';
+import { useRef, useState, type RefObject } from 'react';
 
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
@@ -100,14 +99,12 @@ function Composer({
   draft,
   onDraft,
   onSent,
-  leading,
 }: {
   id: string;
   inputRef?: RefObject<HTMLInputElement | null>;
   draft: string;
   onDraft: (value: string) => void;
   onSent: () => void;
-  leading?: ReactNode;
 }) {
   const ready = cleanChatBody(draft) !== null;
 
@@ -123,7 +120,6 @@ function Composer({
         onSent();
       }}
     >
-      {leading}
       <FieldGroup className="min-w-0 flex-1">
         <Field>
           <FieldLabel htmlFor={id} className="sr-only">
@@ -216,28 +212,17 @@ function Transcript({ room }: { room: RoomSnapshot }) {
   );
 }
 
-/** Live room chat. Quick reactions stay one tap; the thread opens on demand. */
+/** Live room chat. A short handle pulls the thread, reactions, and composer up. */
 export function RoomChat({ room }: { room: RoomSnapshot }) {
   const [open, setOpen] = useState(false);
   const [seenId, setSeenId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const dragStart = useRef(0);
   const lastId = room.chat[room.chat.length - 1]?.id ?? null;
   const seen = open ? (lastId ?? seenId) : seenId;
   const unread = unreadChatCount(room.chat, seen, room.selfId);
   const chatLabel = unread > 0 ? `Open room chat, ${unread} new` : 'Open room chat';
-
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const frame = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [open]);
 
   function close(next: boolean): void {
     if (!next && lastId !== null) {
@@ -246,51 +231,31 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
     setOpen(next);
   }
 
-  const composer = (id: string, focused: boolean, leading?: ReactNode) => (
-    <Composer
-      id={id}
-      inputRef={focused ? inputRef : undefined}
-      draft={draft}
-      onDraft={setDraft}
-      onSent={() => {
-        setOpen(true);
-      }}
-      leading={leading}
-    />
-  );
-
   return (
     <>
-      <div
-        className={cn('shrink-0 bg-background', open && 'invisible')}
-        inert={open}
-        aria-hidden={open}
-      >
+      <div className="shrink-0 bg-background">
         <Separator />
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <QuickReplies />
-          {composer(
-            'room-chat',
-            !open,
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="relative shrink-0"
-              aria-label={chatLabel}
-              onClick={() => {
-                setOpen(true);
-              }}
-            >
-              <MessageCircleIcon />
-              {unread > 0 && (
-                <Badge variant="crimson" className="absolute -top-1 -end-1">
-                  {unread > 9 ? '9+' : unread}
-                </Badge>
-              )}
-            </Button>,
-          )}
-        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11 w-full touch-none"
+          aria-label={chatLabel}
+          onPointerDown={(event) => {
+            dragStart.current = event.clientY;
+          }}
+          onPointerUp={(event) => {
+            if (dragStart.current - event.clientY > 28) {
+              setOpen(true);
+            }
+          }}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted" />
+          Chat
+          {unread > 0 && <Badge variant="crimson">{unread > 9 ? '9+' : unread}</Badge>}
+        </Button>
       </div>
 
       <Drawer open={open} onOpenChange={close} shouldScaleBackground={false}>
@@ -312,8 +277,16 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
           </DrawerHeader>
           <Transcript room={room} />
           <DrawerFooter>
-            {open && <QuickReplies />}
-            {open && composer('room-chat-sheet', true)}
+            <QuickReplies />
+            <Composer
+              id="room-chat-sheet"
+              inputRef={inputRef}
+              draft={draft}
+              onDraft={setDraft}
+              onSent={() => {
+                setOpen(true);
+              }}
+            />
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

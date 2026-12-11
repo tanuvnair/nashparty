@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CopyIcon, LogOutIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
@@ -99,7 +100,12 @@ function RoomBody({ room }: { room: RoomSnapshot }) {
       : `${GAME_META[match.game].title}.`;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className={cn(
+        'flex flex-col gap-4',
+        match.phase === 'RESULTS' && 'min-h-0 flex-1',
+      )}
+    >
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -245,9 +251,8 @@ function RoomShell() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-        <div className="flex flex-col gap-4">
-          {room.error !== null && (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 py-4">
+        {room.error !== null && (
             <Alert variant="destructive">
               <AlertDescription>{room.error}</AlertDescription>
             </Alert>
@@ -269,6 +274,14 @@ function RoomShell() {
             </Alert>
           )}
 
+        <div
+          className={cn(
+            'min-h-0 flex-1',
+            room.match.phase === 'READY' || room.match.phase === 'RESULTS'
+              ? 'flex flex-col overflow-hidden'
+              : 'overflow-y-auto overscroll-contain',
+          )}
+        >
           <RoomBody room={room} />
         </div>
       </div>
