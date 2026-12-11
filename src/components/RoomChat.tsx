@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { MessageCircleIcon, SendIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Badge } from '@/components/ui/badge';
@@ -74,7 +74,7 @@ function formatChatTime(at: number): string {
 
 function QuickReplies() {
   return (
-    <div role="group" aria-label="Quick replies" className="flex items-center justify-between gap-2">
+    <div role="group" aria-label="Quick replies" className="flex items-center gap-2">
       {EMOTE_IDS.map((id) => (
         <Button
           key={id}
@@ -100,12 +100,14 @@ function Composer({
   draft,
   onDraft,
   onSent,
+  leading,
 }: {
   id: string;
   inputRef?: RefObject<HTMLInputElement | null>;
   draft: string;
   onDraft: (value: string) => void;
   onSent: () => void;
+  leading?: ReactNode;
 }) {
   const ready = cleanChatBody(draft) !== null;
 
@@ -121,6 +123,7 @@ function Composer({
         onSent();
       }}
     >
+      {leading}
       <FieldGroup className="min-w-0 flex-1">
         <Field>
           <FieldLabel htmlFor={id} className="sr-only">
@@ -243,7 +246,7 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
     setOpen(next);
   }
 
-  const composer = (id: string, focused: boolean) => (
+  const composer = (id: string, focused: boolean, leading?: ReactNode) => (
     <Composer
       id={id}
       inputRef={focused ? inputRef : undefined}
@@ -252,6 +255,7 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
       onSent={() => {
         setOpen(true);
       }}
+      leading={leading}
     />
   );
 
@@ -263,8 +267,11 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
         aria-hidden={open}
       >
         <Separator />
-        <div className="flex flex-col gap-3 px-4 py-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <QuickReplies />
+          {composer(
+            'room-chat',
+            !open,
             <Button
               type="button"
               variant="outline"
@@ -281,12 +288,8 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
                   {unread > 9 ? '9+' : unread}
                 </Badge>
               )}
-            </Button>
-            <div className="min-w-0 flex-1">
-              <QuickReplies />
-            </div>
-          </div>
-          {composer('room-chat', !open)}
+            </Button>,
+          )}
         </div>
       </div>
 
