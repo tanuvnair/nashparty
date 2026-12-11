@@ -70,7 +70,7 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
   const podium = [...rows].sort((a, b) => b.total - a.total).slice(0, 3);
 
   return (
-    <Card>
+    <Card className="overflow-visible">
       <CardHeader>
         <CardTitle>{outcome.headline}</CardTitle>
         <CardDescription>
@@ -186,7 +186,8 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
           </p>
         )}
       </CardContent>
-      <CardFooter>
+      <div className="sticky bottom-0 z-10 overflow-hidden rounded-b-xl bg-card">
+        <CardFooter>
         {room.isHost && gauntlet === null ? (
           <>
             <Button
@@ -213,7 +214,8 @@ export function Scoreboard({ room }: { room: RoomSnapshot }) {
           </Button>
         ) : null}
         <ShareReceiptButton room={room} />
-      </CardFooter>
+        </CardFooter>
+      </div>
     </Card>
   );
 }

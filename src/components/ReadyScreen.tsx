@@ -58,7 +58,7 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
       : 'Everyone we need is ready. Starting.';
 
   return (
-    <Card>
+    <Card className="overflow-visible">
       <CardHeader>
         <CardTitle>{meta.title}</CardTitle>
         <CardDescription>Read how it works, then tap ready. The clock starts after.</CardDescription>
@@ -107,7 +107,8 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
           </ul>
         </div>
       </CardContent>
-      <CardFooter className="flex-wrap">
+      <div className="sticky bottom-0 z-10 overflow-hidden rounded-b-xl bg-card">
+        <CardFooter>
         <Button
           size="lg"
           className="flex-1"
@@ -147,7 +148,8 @@ export function ReadyScreen({ room }: { room: RoomSnapshot }) {
             </Button>
           </>
         )}
-      </CardFooter>
+        </CardFooter>
+      </div>
     </Card>
   );
 }

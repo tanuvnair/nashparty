@@ -245,30 +245,32 @@ function RoomShell() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-        {room.error !== null && (
-          <Alert variant="destructive">
-            <AlertDescription>{room.error}</AlertDescription>
-          </Alert>
-        )}
-        {hostGone && (
-          <Alert variant="destructive">
-            <AlertTitle>The host left</AlertTitle>
-            <AlertDescription>
-              Only the room&apos;s creator can run games. Start a new room to keep playing.
-            </AlertDescription>
-          </Alert>
-        )}
-        {hostMissing && (
-          <Alert>
-            <AlertTitle>Still looking for the host</AlertTitle>
-            <AlertDescription>
-              Check that the room code is right. Only the person who made the room can start games.
-            </AlertDescription>
-          </Alert>
-        )}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+        <div className="flex flex-col gap-4">
+          {room.error !== null && (
+            <Alert variant="destructive">
+              <AlertDescription>{room.error}</AlertDescription>
+            </Alert>
+          )}
+          {hostGone && (
+            <Alert variant="destructive">
+              <AlertTitle>The host left</AlertTitle>
+              <AlertDescription>
+                Only the room&apos;s creator can run games. Start a new room to keep playing.
+              </AlertDescription>
+            </Alert>
+          )}
+          {hostMissing && (
+            <Alert>
+              <AlertTitle>Still looking for the host</AlertTitle>
+              <AlertDescription>
+                Check that the room code is right. Only the person who made the room can start games.
+              </AlertDescription>
+            </Alert>
+          )}
 
-        <RoomBody room={room} />
+          <RoomBody room={room} />
+        </div>
       </div>
       <RoomChat room={room} />
     </main>

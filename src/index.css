@@ -244,4 +244,10 @@ body {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+
+  /* A frozen spinner reads as a broken control. Loading may keep turning. */
+  .animate-spin {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
