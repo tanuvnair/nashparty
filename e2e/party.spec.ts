@@ -59,6 +59,10 @@ test('a solo visitor can seat bots and finish Red or Blue', async ({ page }) => 
   await expect(page.getByText('BLUFF').first()).toBeVisible();
   await expect(page.getByText('GREED').first()).toBeVisible();
   await addBots(page);
+  await press(page.getByRole('button', { name: 'Remove bots' }));
+  await expect(page.getByText('Chaos Bot')).toHaveCount(0);
+  await expect(page.getByText('Needs 2 people')).toHaveCount(5);
+  await addBots(page);
   await press(page.getByRole('button', { name: 'Send Skull' }));
   await press(page.getByRole('button', { name: 'Open room chat' }));
   const chat = page.getByRole('dialog', { name: 'Room chat' });

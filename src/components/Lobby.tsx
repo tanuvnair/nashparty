@@ -19,7 +19,7 @@ import {
 import { GAME_META } from '@/games/resolvers';
 import { formatRoomCode } from '@/network/p2p';
 import { cue } from '@/stage/feedback';
-import { addBots, startGame, startGauntlet, type RoomSnapshot } from '@/stores/roomStore';
+import { addBots, removeBots, startGame, startGauntlet, type RoomSnapshot } from '@/stores/roomStore';
 import { GAME_IDS, type GameId } from '@/types/game';
 
 export function inviteUrl(roomId: string): string {
@@ -71,10 +71,15 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
     cue('select');
     startGauntlet();
   }, room.isHost && canPlay(room));
+  const botsSeated = room.match.bots.length > 0;
   useKey('b', () => {
     cue('select');
-    addBots();
-  }, room.isHost && room.match.bots.length === 0);
+    if (botsSeated) {
+      removeBots();
+    } else {
+      addBots();
+    }
+  }, room.isHost);
 
   useEffect(() => {
     if (!room.isHost) {
@@ -182,7 +187,19 @@ export function Lobby({ room }: { room: RoomSnapshot }) {
               Start 5-round gauntlet
               <Kbd>G</Kbd>
             </Button>
-            {room.match.bots.length === 0 && (
+            {botsSeated ? (
+              <Button
+                variant="secondary"
+                aria-keyshortcuts="B"
+                onClick={() => {
+                  cue('select');
+                  removeBots();
+                }}
+              >
+                Remove bots
+                <Kbd>B</Kbd>
+              </Button>
+            ) : (
               <Button
                 variant="secondary"
                 aria-keyshortcuts="B"

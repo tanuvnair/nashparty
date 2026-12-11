@@ -12,6 +12,7 @@ import { activeParticipants } from '@/games/resolvers';
 import { loadDictionary } from '@/games/resolvers/categories';
 import {
   planAddBots,
+  planRemoveBots,
   planBegin,
   planGrip,
   planJab,
@@ -771,6 +772,21 @@ export function updateName(name: string): void {
     void session.profile.set({ name: clean, hue: hueFor(session.self.userId) });
     emit();
   }
+}
+
+/** Host: send Chaos, Coward, and Greedy home. Only from the lobby. */
+export function removeBots(): boolean {
+  const s = session;
+  if (s === null || !s.isHost) {
+    return false;
+  }
+  const next = planRemoveBots(s.match.get(), Date.now());
+  if (next === null) {
+    return false;
+  }
+  void s.match.set(next);
+  emit();
+  return true;
 }
 
 /** Host: seat Chaos, Coward, and Greedy. */

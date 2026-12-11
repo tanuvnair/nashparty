@@ -16,6 +16,7 @@ import {
   RESULTS_BEAT_MS,
   REVEAL_MS,
   planAddBots,
+  planRemoveBots,
   planBegin,
   planGrip,
   planJab,
@@ -391,6 +392,14 @@ describe('bots', () => {
     const quiet = { ...withBots(), readyPercent: 50 };
     const open = planStartGame(quiet, 'red-blue', seats(), 1_000) as MatchState;
     expect(planTick(view(open, { presentIds: seats(), now: 1_100 }))).toBeNull();
+  });
+
+  it('lets the host send the bots home from the lobby', () => {
+    const lobby = withBots();
+    expect(planRemoveBots(LOBBY, 2_000)).toBeNull();
+    expect(planRemoveBots(lobby, 2_000)?.bots).toEqual([]);
+    const playing = planStartGame(lobby, 'red-blue', seats(), 1_000) as MatchState;
+    expect(planRemoveBots({ ...playing, phase: 'COMMIT' }, 2_000)).toBeNull();
   });
 
   it('drops bots in the lobby when a second human arrives, and keeps them mid-round', () => {

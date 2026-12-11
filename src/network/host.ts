@@ -719,6 +719,14 @@ export function planAddBots(match: MatchState, now: number): MatchState | null {
   return { ...match, bots: BOTS.map((bot) => ({ ...bot })), stamp: now };
 }
 
+/** Host: send the bots home. Only in the lobby, where they were seated. */
+export function planRemoveBots(match: MatchState, now: number): MatchState | null {
+  if (match.phase !== 'LOBBY' || match.bots.length === 0) {
+    return null;
+  }
+  return { ...match, bots: [], stamp: now };
+}
+
 /**
  * Drops bots when a second human is in the lobby.
  * Mid-round they stay seated; the next game leaves them out.
