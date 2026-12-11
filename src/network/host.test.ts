@@ -512,19 +512,24 @@ describe('overclock shove order', () => {
     }
     const first = started.match.live.order;
     expect(first).toEqual(started.match.roster);
-    expect(new Set(first)).toEqual(new Set(PLAYERS));
-    const reveal = planTick(view(started.match, { secret: started.secret, now: started.match.endsAt ?? 0 }));
+    expect(first).toEqual(['b', 'c', 'a']);
+    const reveal = planTick(view(started.match, {
+      secret: started.secret,
+      now: started.match.endsAt ?? 0,
+      random: () => 0,
+    }));
     const settled = planTick(
       view(reveal?.match ?? started.match, {
         secret: started.secret,
         now: reveal?.match.endsAt ?? 0,
+        random: () => 0,
       }),
     );
     if (settled?.match.live?.kind !== 'reactor') {
       throw new Error('expected another burst');
     }
     expect(settled.match.phase).toBe('COMMIT');
-    expect(settled.match.live.order).not.toEqual(first);
-    expect([...settled.match.live.order].sort()).toEqual([...PLAYERS].sort());
+    // random () => 0 swaps toward the front, so the next line is not the opening one.
+    expect(settled.match.live.order).toEqual(['c', 'a', 'b']);
   });
 });
